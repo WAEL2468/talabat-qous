@@ -1,8 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#ff5a00" />
@@ -602,7 +601,6 @@
   </style>
 </head>
 <body>
-<div id="map" style="height: 350px; width: 100%; border-radius: 12px;"></div>
   <header class="topbar">
     <div class="brand" id="brandTitle">قوص <span>طلبات</span></div>
     <div class="nav-group">
@@ -861,6 +859,10 @@
         <button type="button" class="gps-btn" onclick="lookupOrdersByPhone()" style="padding:0 16px;">بحث</button>
       </div>
       <div id="trackResultsBox" style="display:grid;gap:8px;"></div>
+      <div id="trackMapContainer" style="display:none;margin-top:12px;">
+        <div id="trackMapHeader" style="margin-bottom:8px;font-size:12px;font-weight:800;"></div>
+        <div id="map" style="height:260px;border-radius:12px;border:1px solid var(--line);"></div>
+      </div>
     </div>
   </div>
 
@@ -2120,6 +2122,10 @@
       if (inp?.value) lookupOrdersByPhone();
     }
 
+    let trackMap = null;
+    let trackDriverMarker = null;
+    let trackPollTimer = null;
+
     async function lookupOrdersByPhone() {
       const phone = (document.getElementById('trackPhoneInput')?.value || '').trim();
       const box = document.getElementById('trackResultsBox');
@@ -2160,9 +2166,46 @@
             <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">الأصناف: ${formatOrderItems(o)}</div>
             <div style="font-size:12px;font-weight:800;">الإجمالي: ${getOrderTotal(o)} جنيه ${o.driver_name ? `• المندوب: ${o.driver_name}` : ''}</div>
             ${o.estimated_eta ? `<div style="font-size:11px;color:var(--ok);font-weight:800;margin-top:3px;">🏍️ ${o.estimated_eta}</div>` : ''}
+            <button type="button" class="gps-btn" style="margin-top:8px;background:var(--info);" onclick="showLiveMapForOrder('${o.id}')">🗺️ تتبع المندوب الآن بالـ GPS</button>
           </div>
         `;
       }).join('');
+    }
+
+    async function showLiveMapForOrder(orderId) {
+      const container = document.getElementById('trackMapContainer');
+      const header = document.getElementById('trackMapHeader');
+      container.style.display = 'block';
+
+      if (!trackMap) {
+        trackMap = L.map('map').setView([25.9136, 32.7618], 13);
+        L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { attribution: '© Google Maps' }).addTo(trackMap);
+      }
+      setTimeout(() => trackMap.invalidateSize(), 200);
+
+      const updatePin = async () => {
+        let ord = orders.find(o => String(o.id) === String(orderId));
+        if (sb) {
+          const { data } = await sb.from('orders').select('*').eq('id', String(orderId)).single();
+          if (data) ord = normalizeOrderRow(data);
+        }
+        if (!ord) return;
+        const drvObj = QOUS_DRIVERS.find(d => d.name === ord.driver_name) || QOUS_DRIVERS[0];
+        const lat = Number(ord.lat) || drvObj.lat;
+        const lng = Number(ord.lng) || drvObj.lng;
+        header.textContent = `📍 طلب #${ord.id} • المندوب: ${ord.driver_name || drvObj.name} • الحالة: ${ord.status || 'قيد التأكيد'}`;
+
+        if (!trackDriverMarker) {
+          trackDriverMarker = L.marker([lat, lng]).addTo(trackMap).bindPopup(`🏍️ ${ord.driver_name || drvObj.name}`).openPopup();
+        } else {
+          trackDriverMarker.setLatLng([lat, lng]);
+        }
+        trackMap.setView([lat, lng], 14);
+      };
+
+      await updatePin();
+      if (trackPollTimer) clearInterval(trackPollTimer);
+      trackPollTimer = setInterval(updatePin, 5000);
     }
 
     function haversineKm(lat1, lon1, lat2, lon2) {
@@ -3043,6 +3086,10 @@
     }
 
     function closeModal(id) {
+      if (id === 'trackModal' && trackPollTimer) {
+        clearInterval(trackPollTimer);
+        trackPollTimer = null;
+      }
       if (id === 'adminPinModal') {
         setPinVisibility(false);
         const inp = document.getElementById('adminPinInput');
@@ -3564,10 +3611,7 @@ try {
       showToast(tr.stUpdated(orderId, tr.statuses[status] || status));
     }
 
-    loadSavedOrders();
-    applyLanguage();
-    loadStores();
-    subscribeOrdersRealtime();
+    
     function loadCustomerProfile() {
       try {
         const saved = JSON.parse(localStorage.getItem('qous_customer_profile') || 'null');
@@ -3592,9 +3636,8 @@ try {
     loadCustomerProfile();
     loadStores();
     subscribeOrdersRealtime();
+  
 
   </script>
-  <script type="module" src="./customer-map.js"></script>
-<script type="module" src="./driver-tracker.js"></script>
 </body>
 </html>
