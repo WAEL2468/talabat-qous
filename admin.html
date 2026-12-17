@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>قوص طلبات | لوحة تحكم الإدارة والمندوب</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f8f6f2;
+      --card: #ffffff;
+      --ink: #1c1917;
+      --muted: #78716c;
+      --line: #e7e5e4;
+      --accent: #ff5a00;
+      --ok: #15803d;
+      --warn: #b45309;
+      --info: #1d4ed8;
+      --err: #b91c1c;
+    }
+
+    * { box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--ink); padding-bottom: 60px; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      background: #fff; border-bottom: 1px solid var(--line);
+      padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { font-size: 20px; font-weight: 900; }
+    .brand span { color: var(--accent); }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .nav-link {
+      text-decoration: none; background: #f5f5f4; color: var(--ink);
+      padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 800; border: 1px solid var(--line);
+    }
+    .refresh-btn {
+      background: var(--accent); color: #fff; border: none;
+      padding: 8px 16px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 20px 18px; }
+
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px;
+    }
+    .stat-card small { color: var(--muted); font-size: 12px; font-weight: 800; display: block; }
+    .stat-card strong { font-size: 22px; font-weight: 900; display: block; margin-top: 4px; }
+
+    .section-box {
+      background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+      padding: 16px 18px; margin-bottom: 18px;
+    }
+    .section-title {
+      font-size: 15px; font-weight: 900; margin: 0 0 12px 0;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    .drivers-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;
+    }
+    .driver-card {
+      background: #fafaf9; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .driver-name { font-size: 14px; font-weight: 900; }
+    .driver-cash { font-size: 13px; font-weight: 800; color: var(--warn); }
+    .driver-cash.zero { color: var(--ok); }
+    .settle-btn {
+      background: var(--ok); color: #fff; border: none; border-radius: 9px;
+      padding: 7px 12px; font-size: 12px; font-weight: 800; cursor: pointer; align-self: flex-start;
+    }
+    .settle-btn:disabled { background: #d6d3d1; color: #57534e; cursor: not-allowed; }
+
+    .filters-bar {
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+      padding: 14px 16px; margin-bottom: 18px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .status-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+    .s-tab {
+      white-space: nowrap; border: 1px solid var(--line); background: #fff; color: var(--ink);
+      padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .s-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .search-box input {
+      width: 270px; max-width: 100%; padding: 9px 13px; border-radius: 10px;
+      border: 1px solid var(--line); font-size: 13px; outline: none;
+    }
+    .search-box input:focus { border-color: var(--accent); }
+
+    .orders-list { display: grid; gap: 14px; }
+    .order-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px;
+    }
+    .order-top {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;
+      border-bottom: 1px solid #f5f5f4; padding-bottom: 12px; margin-bottom: 12px;
+    }
+    .order-id { font-size: 16px; font-weight: 900; }
+    .order-time { font-size: 12px; color: var(--muted); font-weight: 700; }
+
+    .badge {
+      padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 900; display: inline-block;
+    }
+    .st-pending { background: #fef3c7; color: var(--warn); }
+    .st-preparing { background: #e0f2fe; color: var(--info); }
+    .st-delivery { background: #fff2ea; color: var(--accent); }
+    .st-delivered { background: #dcfce7; color: var(--ok); }
+    .st-cancelled { background: #fee2e2; color: var(--err); }
+
+    .order-details {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;
+      font-size: 13px; margin-bottom: 14px;
+    }
+    .detail-box {
+      background: #fafaf9; border: 1px solid #f5f5f4; border-radius: 12px; padding: 10px 12px;
+    }
+    .detail-box span { color: var(--muted); font-size: 11px; font-weight: 800; display: block; margin-bottom: 2px; }
+    .detail-box strong { font-weight: 800; }
+
+    .order-foot {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      border-top: 1px solid #f5f5f4; padding-top: 12px;
+    }
+    .total-amt { font-size: 16px; font-weight: 900; color: var(--accent); }
+    .order-ctrls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .ctrl-group { display: flex; align-items: center; gap: 6px; }
+    .ctrl-group label { font-size: 12px; font-weight: 800; color: var(--muted); }
+    .ctrl-group select {
+      padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line);
+      font-size: 13px; font-weight: 800; background: #fff; cursor: pointer;
+    }
+    .proof-btn {
+      background: #fff7ed; color: var(--accent); border: 1px solid #fed7aa;
+      padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .proof-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(28, 25, 23, 0.65);
+      display: none; align-items: center; justify-content: center; padding: 18px; z-index: 80;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #fff; border-radius: 18px; max-width: 520px; width: 100%;
+      padding: 18px; border: 1px solid var(--line);
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+    }
+    .modal-head h3 { margin: 0; font-size: 16px; font-weight: 900; }
+    .close-btn {
+      background: #f5f5f4; border: none; border-radius: 8px;
+      padding: 5px 10px; font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+    .modal-img {
+      width: 100%; max-height: 360px; object-fit: contain;
+      border-radius: 12px; background: #fafaf9; border: 1px solid var(--line);
+    }
+    .modal-empty {
+      padding: 28px 14px; text-align: center; color: var(--muted); font-size: 13px; font-weight: 800;
+      background: #fafaf9; border-radius: 12px; border: 1px dashed var(--line);
+    }
+
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #1c1917; color: #fff; padding: 10px 18px; border-radius: 12px;
+      font-size: 13px; font-weight: 800; display: none; z-index: 90;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">قوص <span>الإدارة</span></div>
+    <div class="top-actions">
+      <a class="nav-link" href="index.html">واجهة العميل</a>
+      <button class="refresh-btn" onclick="loadOrders()">تحديث الطلبات</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="stats-grid">
+      <div class="stat-card">
+        <small>إجمالي الطلبات</small>
+        <strong id="stAll">0</strong>
+      </div>
+      <div class="stat-card">
+        <small>قيد التنفيذ والتوصيل</small>
+        <strong id="stActive">0</strong>
+      </div>
+      <div class="stat-card">
+        <small>تم التسليم</small>
+        <strong id="stDone">0</strong>
+      </div>
+      <div class="stat-card">
+        <small>عهدة الكاش الحالية مع الطيارين</small>
+        <strong id="stCash">0 ج.م</strong>
+      </div>
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">
+        <span>عهدة الكاش وتصفية حساب الطيارين</span>
+      </div>
+      <div id="driversGrid" class="drivers-grid"></div>
+    </div>
+
+    <div class="filters-bar">
+      <div class="status-tabs" id="statusTabs">
+        <button class="s-tab active" onclick="pickStatus('all', this)">الكل</button>
+        <button class="s-tab" onclick="pickStatus('قيد التأكيد', this)">قيد التأكيد</button>
+        <button class="s-tab" onclick="pickStatus('قيد التحضير', this)">قيد التحضير</button>
+        <button class="s-tab" onclick="pickStatus('خرج للتوصيل', this)">خرج للتوصيل</button>
+        <button class="s-tab" onclick="pickStatus('تم التسليم', this)">تم التسليم</button>
+        <button class="s-tab" onclick="pickStatus('ملغي', this)">ملغي</button>
+      </div>
+      <div class="search-box">
+        <input type="text" id="qInput" placeholder="ابحث بالاسم أو الموبايل أو العنوان..." oninput="applyFilters()" />
+      </div>
+    </div>
+
+    <div id="ordersList" class="orders-list">
+      <p style="color:var(--muted);">جاري تحميل الطلبات...</p>
+    </div>
+  </div>
+
+  <div id="proofModal" class="modal-backdrop" onclick="closeProofModal(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h3 id="proofTitle">إثبات تسليم الطلب</h3>
+        <button class="close-btn" onclick="closeProofModal()">إغلاق</button>
+      </div>
+      <div id="proofBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const API = 'http://localhost:3000/api';
+    const STATUSES = ['قيد التأكيد', 'قيد التحضير', 'خرج للتوصيل', 'تم التسليم', 'ملغي'];
+    const DRIVERS = ['بدون مندوب', 'مندوب 1', 'مندوب 2', 'مندوب 3', 'مندوب 4'];
+
+    const STORAGE_ASSIGNMENTS = 'qous_driver_assignments_v1';
+    const STORAGE_SETTLED = 'qous_settled_cash_v1';
+let settlements = JSON.parse(localStorage.getItem('qous_settlements_v1') || '[]');
+    let orders = [];
+    let activeStatus = 'all';
+    let driverMap = JSON.parse(localStorage.getItem(STORAGE_ASSIGNMENTS) || '{}');
+    let settledMap = JSON.parse(localStorage.getItem(STORAGE_SETTLED) || '{}');
+
+    function saveLocalState() {
+      localStorage.setItem(STORAGE_ASSIGNMENTS, JSON.stringify(driverMap));
+      localStorage.setItem(STORAGE_SETTLED, JSON.stringify(settledMap));
+    }
+
+    function showToast(text) {
+      const t = document.getElementById('toast');
+      t.textContent = text;
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 2200);
+    }
+
+    function statusClass(st = '') {
+      if (st.includes('تحضير')) return 'st-preparing';
+      if (st.includes('توصيل')) return 'st-delivery';
+      if (st.includes('تسليم')) return 'st-delivered';
+      if (st.includes('ملغي')) return 'st-cancelled';
+      return 'st-pending';
+    }
+
+    function getTotal(o) {
+      const val = o.total_amount ?? o.total ?? o.totalPrice ?? 0;
+      return Number(val) || 0;
+    }
+
+    function getOrderDriver(o) {
+      return driverMap[o.id] || o.driver_name || o.driverName || o.driver || 'بدون مندوب';
+    }
+
+    function getDeliveryPhoto(o) {
+      return o.delivery_photo || o.deliveryPhoto || o.proof_image || o.proofImage || o.photo_url || '';
+    }
+
+    function formatItems(o) {
+      const raw = o.items || o.order_items;
+      if (!raw) return 'تفاصيل الأصناف مسجلة في الطلب';
+      if (Array.isArray(raw)) {
+        return raw.map(it => `${it.qty || it.quantity || 1}× ${it.name || it.itemName || `صنف #${it.itemId || it.item_id || ''}`}`).join('، ');
+      }
+      if (typeof raw === 'string') {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            return parsed.map(it => `${it.qty || 1}× ${it.name || `صنف #${it.itemId || ''}`}`).join('، ');
+          }
+        } catch (_) {}
+        return raw;
+      }
+      return 'تفاصيل الأصناف مسجلة في الطلب';
+    }
+
+    function computeDriverBalances() {
+      const deliveredTotals = {};
+      DRIVERS.forEach(d => { deliveredTotals[d] = 0; });
+
+      orders.forEach(o => {
+        const st = o.status || 'قيد التأكيد';
+        if (st.includes('تسليم')) {
+          const d = getOrderDriver(o);
+          deliveredTotals[d] = (deliveredTotals[d] || 0) + getTotal(o);
+        }
+      });
+
+      const balances = {};
+      DRIVERS.forEach(d => {
+        const settled = Number(settledMap[d] || 0);
+        balances[d] = Math.max(0, (deliveredTotals[d] || 0) - settled);
+      });
+      return balances;
+    }
+
+    function renderDriversCash() {
+      const grid = document.getElementById('driversGrid');
+      const balances = computeDriverBalances();
+      const activeDrivers = DRIVERS.filter(d => d !== 'بدون مندوب');
+
+      grid.innerHTML = activeDrivers.map(d => {
+        const bal = balances[d] || 0;
+        return `
+          <div class="driver-card">
+            <div class="driver-name">${d}</div>
+            <div class="driver-cash ${bal === 0 ? 'zero' : ''}">عهدة الكاش: ${bal} ج.م</div>
+            <button class="settle-btn" ${bal === 0 ? 'disabled' : ''} onclick="settleDriver('${d}', ${bal})">
+              تصفية العهدة
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function settleDriver(driverName, amount) {
+      if (amount <= 0) return;
+      settledMap[driverName] = Number(settledMap[driverName] || 0) + amount;
+      saveLocalState();
+      updateStats();
+      renderDriversCash();
+      showToast(`تمت تصفية عهدة ${driverName} بمبلغ ${amount} ج.م`);
+
+      try {
+        await fetch(`${API}/drivers/settle`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ driver: driverName, amount })
+        });
+      } catch (_) {}
+    }
+
+    async function assignDriver(orderId, driverName) {
+      driverMap[orderId] = driverName;
+      saveLocalState();
+      updateStats();
+      renderDriversCash();
+      showToast(`تم تعيين ${driverName} للطلب #${orderId}`);
+
+      try {
+        await fetch(`${API}/orders/${orderId}/driver`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ driver: driverName })
+        });
+      } catch (_) {}
+    }
+
+    function openProofModal(orderId) {
+      const order = orders.find(o => String(o.id) === String(orderId));
+      const photo = order ? getDeliveryPhoto(order) : '';
+      document.getElementById('proofTitle').textContent = `إثبات تسليم الطلب #${orderId}`;
+      const body = document.getElementById('proofBody');
+
+      if (photo) {
+        body.innerHTML = `<img class="modal-img" src="${photo}" alt="صورة إثبات تسليم الطلب #${orderId}" />`;
+      } else {
+        body.innerHTML = `<div class="modal-empty">لا توجد صورة إثبات تسليم مرفقة لهذا الطلب حتى الآن.</div>`;
+      }
+      document.getElementById('proofModal').classList.add('open');
+    }
+
+    function closeProofModal(e) {
+      if (e && e.target !== e.currentTarget) return;
+      document.getElementById('proofModal').classList.remove('open');
+    }
+
+    async function loadOrders() {
+      const box = document.getElementById('ordersList');
+      try {
+        const res = await fetch(`${API}/orders`);
+        const data = await res.json();
+        orders = Array.isArray(data) ? data : (data.orders || data.data || []);
+        updateStats();
+        renderDriversCash();
+        applyFilters();
+      } catch (e) {
+        box.innerHTML = '<p style="color:var(--err);font-weight:800;">تعذر جلب الطلبات من السيرفر. تأكد من توفر مسار GET /api/orders في server.js.</p>';
+      }
+    }
+
+    function updateStats() {
+      const totalCount = orders.length;
+      const doneOrders = orders.filter(o => (o.status || '').includes('تسليم'));
+      const activeOrders = orders.filter(o => {
+        const st = o.status || 'قيد التأكيد';
+        return !st.includes('تسليم') && !st.includes('ملغي');
+      });
+      const balances = computeDriverBalances();
+      const unsettledCash = Object.values(balances).reduce((acc, v) => acc + v, 0);
+
+      document.getElementById('stAll').textContent = totalCount;
+      document.getElementById('stActive').textContent = activeOrders.length;
+      document.getElementById('stDone').textContent = doneOrders.length;
+      document.getElementById('stCash').textContent = `${unsettledCash} ج.م`;
+    }
+
+    function pickStatus(st, btn) {
+      activeStatus = st;
+      document.querySelectorAll('#statusTabs .s-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const q = document.getElementById('qInput').value.trim().toLowerCase();
+      const filtered = orders.filter(o => {
+        const st = o.status || 'قيد التأكيد';
+        const okSt = activeStatus === 'all' || st === activeStatus;
+        const drv = getOrderDriver(o);
+        const text = `${o.id || ''} ${o.customer_name || o.customerName || ''} ${o.phone || ''} ${o.address || ''} ${drv}`.toLowerCase();
+        const okQ = !q || text.includes(q);
+        return okSt && okQ;
+      });
+      renderOrders(filtered);
+    }
+
+    function renderOrders(list) {
+      const box = document.getElementById('ordersList');
+      if (!list.length) {
+        box.innerHTML = '<p style="color:var(--muted);">لا توجد طلبات مطابقة للتصفية الحالية.</p>';
+        return;
+      }
+
+      box.innerHTML = list.map(o => {
+        const currentSt = o.status || 'قيد التأكيد';
+        const currentDriver = getOrderDriver(o);
+        const name = o.customer_name || o.customerName || 'عميل';
+        const phone = o.phone || '-';
+        const addr = o.address || '-';
+        const storeLabel = o.store_name || (o.store_id || o.storeId ? `متجر #${o.store_id || o.storeId}` : 'متجر');
+        const created = o.created_at ? new Date(o.created_at).toLocaleString('ar-EG') : '';
+
+        return `
+          <div class="order-card">
+            <div class="order-top">
+              <div>
+                <div class="order-id">طلب #${o.id} — ${storeLabel}</div>
+                <div class="order-time">${created}</div>
+              </div>
+              <span class="badge ${statusClass(currentSt)}">${currentSt}</span>
+            </div>
+
+            <div class="order-details">
+              <div class="detail-box">
+                <span>العميل والموبايل</span>
+                <strong>${name} • ${phone}</strong>
+              </div>
+              <div class="detail-box">
+                <span>العنوان في قوص</span>
+                <strong>${addr}</strong>
+              </div>
+              <div class="detail-box">
+                <span>الأصناف</span>
+                <strong>${formatItems(o)}</strong>
+              </div>
+            </div>
+
+            <div class="order-foot">
+              <div class="total-amt">الإجمالي: ${getTotal(o)} ج.م</div>
+              <div class="order-ctrls">
+                <div class="ctrl-group">
+                  <label>المندوب:</label>
+                  <select onchange="assignDriver(${o.id}, this.value)">
+                    ${DRIVERS.map(d => `<option value="${d}" ${d === currentDriver ? 'selected' : ''}>${d}</option>`).join('')}
+                  </select>
+                </div>
+
+                <div class="ctrl-group">
+                  <label>الحالة:</label>
+                  <select onchange="changeStatus(${o.id}, this.value)">
+                    ${STATUSES.map(s => `<option value="${s}" ${s === currentSt ? 'selected' : ''}>${s}</option>`).join('')}
+                  </select>
+                </div>
+
+                <button class="proof-btn" onclick="openProofModal(${o.id})">صورة التسليم</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function changeStatus(orderId, status) {
+      try {
+        const res = await fetch(`${API}/orders/${orderId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status })
+        });
+        if (!res.ok) throw new Error();
+        const target = orders.find(x => x.id === orderId);
+        if (target) target.status = status;
+        updateStats();
+        renderDriversCash();
+        applyFilters();
+        showToast(`تم تحديث الطلب #${orderId} إلى "${status}"`);
+      } catch (e) {
+        showToast('تعذر تحديث الحالة. تأكد من مسار PATCH /api/orders/:id/status في server.js');
+      }
+    }
+
+    renderDriversCash();
+    loadOrders();
+  </script>
+</body>
+</html>

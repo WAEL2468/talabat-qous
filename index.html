@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>قوص طلبات | Qous Talabat</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f8f6f2;
+      --card: #ffffff;
+      --ink: #1c1917;
+      --muted: #78716c;
+      --line: #e7e5e4;
+      --accent: #ff5a00;
+      --ok: #15803d;
+      --warn: #b45309;
+      --info: #1d4ed8;
+      --err: #b91c1c;
+      .driver-summary-box {
+      background: #fff; border: 1px solid var(--line); border-radius: 14px;
+      padding: 12px 14px; margin-bottom: 14px; font-size: 13px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .proof-box {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line);
+    }
+    .proof-thumb {
+      width: 58px; height: 58px; object-fit: cover; border-radius: 10px;
+      border: 1px solid var(--line); cursor: pointer;
+    }
+    .proof-btn {
+      padding: 6px 11px; border-radius: 8px; border: 1px solid var(--line);
+      background: #fff; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+      .settlement-bar {
+      display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+      background: #fafaf9; border: 1px solid var(--line); border-radius: 12px;
+      padding: 10px 12px; margin-top: 10px; font-size: 12px;
+    }
+    .settlement-bar input, .settlement-bar select {
+      padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line);
+      font-size: 12px; font-weight: 800; background: #fff;
+    }
+    .cash-pill {
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 900;
+    }
+    .cash-settled { background: #dcfce7; color: var(--ok); }
+    .cash-pending { background: #fef3c7; color: var(--warn); }
+    }
+
+    * { box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--ink); padding-bottom: 96px; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: #fff; border-bottom: 1px solid var(--line);
+      padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .brand { font-size: 20px; font-weight: 900; }
+    .brand span { color: var(--accent); }
+    .nav-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .mode-btn {
+      background: #f5f5f4; color: var(--ink); border: 1px solid var(--line);
+      padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+    .mode-btn.active { background: #1c1917; color: #fff; border-color: #1c1917; }
+    .lang-btn {
+      background: #fff; color: var(--accent); border: 1.5px solid var(--accent);
+      padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 900; cursor: pointer;
+    }
+    .cart-btn {
+      background: var(--accent); color: #fff; border: none;
+      padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+    }
+    .cart-badge {
+      background: #fff; color: var(--accent); padding: 1px 8px;
+      border-radius: 999px; font-size: 12px; font-weight: 900;
+    }
+
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 20px 18px; }
+
+    .toolbar {
+      background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+      padding: 16px 18px; margin-bottom: 16px;
+      display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .toolbar h1 { margin: 0 0 3px; font-size: 21px; font-weight: 900; }
+    .toolbar p { margin: 0; font-size: 13px; color: var(--muted); }
+    .search-box input {
+      width: 280px; max-width: 100%; padding: 10px 14px; border-radius: 12px;
+      border: 1px solid var(--line); font-size: 14px; outline: none;
+    }
+    .search-box input:focus { border-color: var(--accent); }
+
+    .cats { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 22px; }
+    .cat-pill {
+      white-space: nowrap; border: 1px solid var(--line); background: var(--card);
+      color: var(--ink); padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+    .cat-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .sec-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .sec-title h2 { margin: 0; font-size: 18px; font-weight: 900; }
+    .sec-title small { color: var(--muted); font-weight: 700; }
+
+    .stores-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px;
+    }
+    .store-card {
+      background: var(--card); border: 1.5px solid var(--line); border-radius: 16px;
+      padding: 15px; cursor: pointer; transition: 0.2s;
+    }
+    .store-card:hover { transform: translateY(-2px); }
+    .store-card.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 90, 0, 0.12); }
+    .store-card h3 {
+      margin: 6px 0 4px; font-size: 16px; font-weight: 900;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .store-card p { margin: 0; font-size: 12px; color: var(--muted); }
+
+    .menu-section { display: none; margin-top: 30px; }
+    .menu-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;
+    }
+    .dish-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+      overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .dish-photo-box {
+      position: relative; height: 165px; background: #f3f1ed;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .dish-photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .dish-price-chip {
+      position: absolute; bottom: 10px; inset-inline-start: 10px;
+      background: rgba(28, 25, 23, 0.88); color: #fff;
+      padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 900;
+    }
+    .btn-3d-mini {
+      position: absolute; bottom: 10px; inset-inline-end: 10px;
+      background: #fff; color: var(--ink); border: 1px solid var(--line);
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+
+    .dish-body { padding: 14px; display: flex; flex-direction: column; flex: 1; justify-content: space-between; gap: 12px; }
+    .dish-body h4 { margin: 0 0 4px; font-size: 15px; font-weight: 900; }
+    .dish-body p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+    .dish-actions {
+      display: flex; justify-content: space-between; align-items: center;
+      border-top: 1px solid #f5f5f4; padding-top: 10px;
+    }
+    .price-label { font-size: 15px; font-weight: 900; }
+    .add-btn {
+      background: #1c1917; color: #fff; border: none;
+      padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .add-btn:hover { background: var(--accent); }
+
+    .qty-box { display: flex; align-items: center; gap: 8px; }
+    .q-btn {
+      width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line);
+      background: #fff; font-weight: 900; cursor: pointer;
+    }
+    .q-btn.inc { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .sticky-cart {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      width: calc(100% - 32px); max-width: 560px; z-index: 35;
+      background: var(--accent); color: #fff; padding: 13px 20px; border-radius: 16px;
+      display: none; justify-content: space-between; align-items: center; cursor: pointer;
+      box-shadow: 0 14px 28px rgba(255, 90, 0, 0.3);
+    }
+
+    .admin-view { display: none; }
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px;
+    }
+    .stat-card small { color: var(--muted); font-size: 12px; font-weight: 800; display: block; }
+    .stat-card strong { font-size: 22px; font-weight: 900; display: block; margin-top: 4px; }
+
+    .orders-list { display: grid; gap: 14px; }
+    .order-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px;
+    }
+    .order-top {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;
+      border-bottom: 1px solid #f5f5f4; padding-bottom: 12px; margin-bottom: 12px;
+    }
+    .badge { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 900; }
+    .st-pending { background: #fef3c7; color: var(--warn); }
+    .st-preparing { background: #e0f2fe; color: var(--info); }
+    .st-delivery { background: #fff2ea; color: var(--accent); }
+    .st-delivered { background: #dcfce7; color: var(--ok); }
+    .st-cancelled { background: #fee2e2; color: var(--err); }
+
+    .order-details {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;
+      font-size: 13px; margin-bottom: 14px;
+    }
+    .detail-box {
+      background: #fafaf9; border: 1px solid #f5f5f4; border-radius: 12px; padding: 10px 12px;
+    }
+    .detail-box span { color: var(--muted); font-size: 11px; font-weight: 800; display: block; margin-bottom: 2px; }
+    .order-foot {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      border-top: 1px solid #f5f5f4; padding-top: 12px;
+    }
+    .status-ctrl select {
+      padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line);
+      font-size: 13px; font-weight: 800; background: #fff; cursor: pointer;
+    }
+
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(28, 25, 23, 0.55);
+      z-index: 50; display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-box {
+      background: #fff; width: 100%; max-width: 470px; border-radius: 20px;
+      padding: 22px; max-height: 90vh; overflow-y: auto; position: relative;
+    }
+    .close-btn {
+      position: absolute; top: 14px; inset-inline-end: 14px; width: 30px; height: 30px;
+      border-radius: 50%; border: 1px solid var(--line); background: #fafafa; cursor: pointer; font-weight: 800;
+    }
+    .field { margin-bottom: 11px; }
+    .field label { display: block; font-size: 13px; font-weight: 800; margin-bottom: 4px; }
+    .field input, .field select {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); font-size: 14px;
+    }
+    .submit-btn {
+      width: 100%; padding: 12px; border: none; border-radius: 12px;
+      background: var(--accent); color: #fff; font-size: 14px; font-weight: 900; cursor: pointer;
+    }
+    .msg { margin-top: 10px; padding: 10px; border-radius: 10px; font-size: 13px; font-weight: 800; display: none; }
+    .msg.ok { display: block; background: #dcfce7; color: var(--ok); }
+    .msg.err { display: block; background: #fee2e2; color: var(--err); }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #1c1917; color: #fff; padding: 10px 18px; border-radius: 12px;
+      font-size: 13px; font-weight: 800; display: none; z-index: 60;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand" id="brandTitle">قوص <span>طلبات</span></div>
+    <div class="nav-group">
+      <button class="lang-btn" id="langToggleBtn" onclick="toggleLang()">English</button>
+      <button class="mode-btn active" id="btnClientView" onclick="switchView('client')">واجهة العميل</button>
+      <button class="mode-btn" id="btnAdminView" onclick="switchView('admin')">لوحة الإدارة</button>
+      <button class="cart-btn" id="topCartBtn" onclick="openCart()">
+        <span id="cartLabel">السلة</span>
+        <span class="cart-badge" id="topCount">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== CLIENT VIEW ==================== -->
+  <div class="wrap" id="clientView">
+    <div class="toolbar">
+      <div>
+        <h1 id="heroTitle">أكل وصيدليات مركز قوص</h1>
+        <p id="heroSub">اختر المكان وأضف الأصناف أو الأدوية ومنتجات الصيدلية مباشرة</p>
+      </div>
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="ابحث عن مطعم أو صيدلية..." oninput="filterStores()" />
+      </div>
+    </div>
+
+    <div class="cats" id="clientCats">
+      <button class="cat-pill active" data-key="all" onclick="setCat('all', this)">الكل</button>
+      <button class="cat-pill" data-key="مطعم" onclick="setCat('مطعم', this)">مطاعم</button>
+      <button class="cat-pill" data-key="مشويات" onclick="setCat('مشويات', this)">مشويات</button>
+      <button class="cat-pill" data-key="بيتزا" onclick="setCat('بيتزا', this)">بيتزا</button>
+      <button class="cat-pill" data-key="صيدلية" onclick="setCat('صيدلية', this)">صيدليات وأدوية</button>
+      <button class="cat-pill" data-key="بقالة" onclick="setCat('بقالة', this)">بقالة</button>
+    </div>
+
+    <div class="sec-title">
+      <h2 id="storesSecTitle">المتاجر والصيدليات</h2>
+      <small id="storesCount">جاري التحميل...</small>
+    </div>
+    <div id="storesGrid" class="stores-grid"></div>
+
+    <section id="menuSection" class="menu-section">
+      <div class="sec-title">
+        <h2 id="menuTitle">الأصناف</h2>
+        <small id="menuFee"></small>
+      </div>
+      <div id="menuGrid" class="menu-grid"></div>
+    </section>
+  </div>
+
+  <!-- ==================== ADMIN VIEW ==================== -->
+  <div class="wrap admin-view" id="adminView">
+    <div class="toolbar">
+      <div>
+        <h1 id="adminHeroTitle">لوحة متابعة الطلبات والمندوبين</h1>
+        <p id="adminHeroSub">متابعة الطلبات الواردة وتحديث حالاتها وتحصيل الكاش في قوص</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <input type="text" id="adminSearch" placeholder="بحث بالاسم أو الموبايل..." oninput="renderAdminOrders()" style="padding:9px 13px;border-radius:10px;border:1px solid var(--line);font-size:13px;" />
+        <button class="cart-btn" id="refreshOrdersBtn" onclick="loadOrders()">تحديث الطلبات</button>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card"><small id="lblStatAll">إجمالي الطلبات</small><strong id="stAll">0</strong></div>
+      <div class="stat-card"><small id="lblStatActive">قيد التنفيذ والتوصيل</small><strong id="stActive">0</strong></div>
+      <div class="stat-card"><small id="lblStatDone">تم التسليم</small><strong id="stDone">0</strong></div>
+      <div class="stat-card"><small id="lblStatCash">المبالغ المحصّلة</small><strong id="stCash">0 ج.م</strong></div>
+      <div class="stat-card"><small id="lblStatPendingCash">معلّق للتصفية</small><strong id="stPendingCash">0 ج.م</strong></div>
+    </div>
+
+    <div class="cats" id="adminStatusTabs">
+      <button class="cat-pill active" data-st="all" onclick="setAdminStatus('all', this)">الكل</button>
+      <button class="cat-pill" data-st="قيد التأكيد" onclick="setAdminStatus('قيد التأكيد', this)">قيد التأكيد</button>
+      <button class="cat-pill" data-st="قيد التحضير" onclick="setAdminStatus('قيد التحضير', this)">قيد التحضير</button>
+      <button class="cat-pill" data-st="خرج للتوصيل" onclick="setAdminStatus('خرج للتوصيل', this)">خرج للتوصيل</button>
+      <button class="cat-pill" data-st="تم التسليم" onclick="setAdminStatus('تم التسليم', this)">تم التسليم</button>
+      <button class="cat-pill" data-st="ملغي" onclick="setAdminStatus('ملغي', this)">ملغي</button>
+    </div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+      <input type="text" id="driverFilterInput" placeholder="فلترة باسم المندوب..." oninput="renderAdminOrders()" style="padding:8px 12px;border-radius:10px;border:1px solid var(--line);font-size:13px;" />
+      <select id="settlementFilterSelect" onchange="renderAdminOrders()" style="padding:8px 12px;border-radius:10px;border:1px solid var(--line);font-size:13px;font-weight:800;background:#fff;">
+        <option value="all">كل حالات التسوية</option>
+        <option value="unsettled">غير مصفّى (مطلوب من المندوب)</option>
+        <option value="settled">تمت التصفية</option>
+      </select>
+      <button type="button" id="settleDriverBtn" onclick="settleFilteredDriver()" style="padding:8px 14px;border-radius:10px;border:none;background:var(--ok);color:#fff;font-size:13px;font-weight:800;cursor:pointer;">
+        تصفية الكل للمندوب
+      </button>
+      <div id="driverSummaryBox" class="driver-summary-box"></div>
+    </div>
+    <div id="ordersList" class="orders-list"></div>
+  </div>
+
+  <div id="stickyCart" class="sticky-cart" onclick="openCart()">
+      <strong id="stickyInfo">0 صنف</strong>
+      <strong id="stickyTotal">0 جنيه</strong>
+      <span id="confirmedOrdersCount" class="orders-badge" style="display:none;padding:3px 8px;border-radius:999px;background:var(--ok);color:#fff;font-size:11px;font-weight:900;">0 طلب مؤكد</span>
+      <div id="cartConfirmedOrders"></div>
+    </div>
+
+  <!-- 3D Modal -->
+  <div id="modal3d" class="modal-bg" onclick="if(event.target===this) closeModal('modal3d')">
+    <div class="modal-box">
+      <button class="close-btn" onclick="closeModal('modal3d')">✕</button>
+      <h3 id="m3dTitle" style="margin:0 0 10px;font-weight:900;">مكونات الصنف</h3>
+      <div id="m3dLayers" style="display:grid;gap:8px;margin-bottom:14px;"></div>
+      <button class="submit-btn" id="m3dAddBtn">+ أضف إلى السلة</button>
+    </div>
+  </div>
+
+  <!-- Cart Modal -->
+  <div id="cartModal" class="modal-bg" onclick="if(event.target===this) closeModal('cartModal')">
+    <div class="modal-box">
+      <button class="close-btn" onclick="closeModal('cartModal')">✕</button>
+      <h3 id="cartModalTitle" style="margin:0 0 12px;font-weight:900;">إتمام الطلب</h3>
+      <div id="cartList" style="margin-bottom:12px;"></div>
+      <div class="field"><label id="lblCName">الاسم</label><input type="text" id="cName" placeholder="الاسم بالكامل" /></div>
+      <div class="field"><label id="lblCPhone">رقم الموبايل</label><input type="tel" id="cPhone" placeholder="010xxxxxxxx" /></div>
+      <div class="field">
+        <label id="lblCArea">المنطقة في قوص</label>
+        <select id="cArea">
+          <option value="قوص - وسط البلد">قوص - وسط البلد</option>
+          <option value="قوص - شارع الجمهورية">قوص - شارع الجمهورية</option>
+          <option value="قوص - المحطة">قوص - المحطة</option>
+          <option value="قرية عباسة">قرية عباسة</option>
+          <option value="قرية حجازة">قرية حجازة</option>
+          <option value="قرية خزام">قرية خزام</option>
+        </select>
+      </div>
+      <div class="field"><label id="lblCAddr">تفاصيل العنوان</label><input type="text" id="cAddress" placeholder="الشارع أو علامة مميزة" /></div>
+      <div style="background:#fafaf9;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span id="lblSumItems">الأصناف:</span><span id="sumItems">0 جنيه</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span id="lblSumFee">التوصيل:</span><span id="sumFee">0 جنيه</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:15px;font-weight:900;color:var(--accent);border-top:1px solid var(--line);padding-top:6px;"><span id="lblSumTotal">الإجمالي:</span><span id="sumTotal">0 جنيه</span></div>
+      </div>
+      <button class="submit-btn" id="sendOrderBtn" onclick="sendOrder()">تأكيد الطلب</button>
+      <div id="orderMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <!-- Admin PIN Modal -->
+  <div id="adminPinModal" class="modal-bg" onclick="if(event.target===this) closeModal('adminPinModal')">
+    <div class="modal-box" style="max-width:360px;text-align:center;">
+      <button class="close-btn" onclick="closeModal('adminPinModal')">✕</button>
+      <div style="font-size:32px;margin-bottom:6px;">🔐</div>
+      <h3 id="pinModalTitle" style="margin:0 0 6px;font-weight:900;">دخول لوحة الإدارة</h3>
+      <p id="pinModalSub" style="margin:0 0 14px;font-size:13px;color:var(--muted);">أدخل الرمز السري لمتابعة الطلبات في قوص</p>
+      <div class="field">
+        <input
+          type="password"
+          id="adminPinInput"
+          maxlength="8"
+          inputmode="numeric"
+          placeholder="••••"
+          style="text-align:center;font-size:20px;letter-spacing:6px;font-weight:900;"
+          onkeydown="if(event.key==='Enter') verifyAdminPin()"
+        />
+      </div>
+      <button class="submit-btn" id="pinSubmitBtn" onclick="verifyAdminPin()">دخول</button>
+      <div id="pinErrMsg" class="msg err" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const SETTLEMENTS_KEY = 'qous_driver_settlements';
+    window.settlements = window.settlements || {};
+
+    try {
+      window.settlements = JSON.parse(localStorage.getItem(SETTLEMENTS_KEY) || '{}') || {};
+    } catch (_) {
+      window.settlements = {};
+    }
+
+    function saveSettlements() {
+      try {
+        localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(window.settlements));
+      } catch (_) {}
+    }
+    const API = '/api';
+    const ADMIN_PIN = '1357';
+    let adminUnlocked = false;
+    let lang = localStorage.getItem('qous_lang') || 'ar';
+
+    const LOCAL_ORDERS_KEY = 'qous_confirmed_orders';
+
+    function loadSavedOrders() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(LOCAL_ORDERS_KEY) || '[]');
+        if (Array.isArray(saved) && saved.length) {
+          const existingIds = new Set(orders.map(o => String(o.id)));
+          saved.forEach(o => {
+            if (!existingIds.has(String(o.id))) orders.unshift(o);
+          });
+        }
+      } catch (e) {}
+      updateConfirmedOrdersBadge();
+    }
+
+    function persistOrdersLocal() {
+      try {
+        localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(orders));
+      } catch (e) {}
+    }
+
+    function recordConfirmedOrder(orderData) {
+      const normalized = {
+        id: orderData.id || ('ORD-' + Date.now()),
+        status: orderData.status || 'قيد التأكيد',
+        created_at: orderData.created_at || new Date().toISOString(),
+        ...orderData
+      };
+      const idx = orders.findIndex(o => String(o.id) === String(normalized.id));
+      if (idx >= 0) orders[idx] = { ...orders[idx], ...normalized };
+      else orders.unshift(normalized);
+
+      persistOrdersLocal();
+      updateConfirmedOrdersBadge();
+      if (typeof updateAdminStats === 'function') updateAdminStats();
+      if (typeof renderAdminOrders === 'function') renderAdminOrders();
+    }
+
+    function renderConfirmedOrdersInCart() {
+      const container = document.getElementById('cartConfirmedOrders');
+      if (!container) return;
+
+      const tr = t();
+      const activeOrders = orders.filter(o => !(o.status || '').includes('ملغي')).slice(0, 5);
+
+      if (!activeOrders.length) {
+        container.innerHTML = '';
+        return;
+      }
+
+      container.innerHTML = `
+        <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);">
+          <div style="font-size:13px;font-weight:900;margin-bottom:8px;">
+            ${lang === 'ar' ? '📦 متابعة الطلبات المؤكدة' : '📦 Confirmed Orders Tracking'}
+          </div>
+          <div style="display:grid;gap:8px;">
+            ${activeOrders.map(o => {
+              const st = o.status || 'قيد التأكيد';
+              const stLabel = tr.statuses?.[st] || st;
+              const drv = window.settlements[o.id]?.driver || o.driver_name || '';
+              return `
+                <div style="padding:10px;border-radius:10px;border:1px solid var(--line);background:#fafafa;font-size:12px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <strong>#${o.id} — ${getOrderTotal(o)} ${tr.currency}</strong>
+                    <span class="badge ${statusClass(st)}">${stLabel}</span>
+                  </div>
+                  <div style="color:var(--muted);margin-top:4px;">
+                    ${lang === 'ar' ? 'الأصناف:' : 'Items:'} ${formatOrderItems(o)}
+                  </div>
+                  ${drv ? `<div style="margin-top:4px;font-weight:800;">${lang === 'ar' ? 'المندوب:' : 'Driver:'} ${drv}</div>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+    let stores = [];
+    let currentCat = 'all';
+    let activeStore = null;
+    let menu = [];
+    let cart = {};
+
+    let orders = [];
+    let adminStatusFilter = 'all';
+    const STATUSES = ['قيد التأكيد', 'قيد التحضير', 'خرج للتوصيل', 'تم التسليم', 'ملغي'];
+
+    function updateConfirmedOrdersBadge(ordersList = orders) {
+      const badge = document.getElementById('confirmedOrdersCount');
+      if (!badge) return;
+
+      const confirmedCount = Array.isArray(ordersList)
+        ? ordersList.filter(o => !(o.status || '').includes('ملغي')).length
+        : 0;
+
+      badge.textContent = lang === 'ar'
+        ? `${confirmedCount} طلب مؤكد`
+        : `${confirmedCount} order(s)`;
+      badge.style.display = confirmedCount > 0 ? 'inline-flex' : 'none';
+    }
+    const I18N = {
+      ar: {
+        brand: 'قوص <span>طلبات</span>',
+        langBtn: 'English',
+        clientView: 'واجهة العميل',
+        adminView: 'لوحة الإدارة',
+        cart: 'السلة',
+        heroTitle: 'أكل وصيدليات مركز قوص',
+        heroSub: 'اختر المكان وأضف الأصناف أو الأدوية ومنتجات الصيدلية مباشرة',
+        searchStore: 'ابحث عن مطعم أو صيدلية...',
+        cats: { all: 'الكل', 'مطعم': 'مطاعم', 'مشويات': 'مشويات', 'بيتزا': 'بيتزا', 'صيدلية': 'صيدليات وأدوية', 'بقالة': 'بقالة' },
+        storesTitle: 'المتاجر والصيدليات',
+        loading: 'جاري التحميل...',
+        storeCount: n => `${n} متجر`,
+        noStores: 'لا توجد متاجر مطابقة.',
+        deliveryInfo: fee => `توصيل ${fee} جنيه • 25–35 دقيقة`,
+        menuOf: name => `قائمة ${name}`,
+        menuFee: fee => `رسوم التوصيل: ${fee} جنيه`,
+        noItems: 'لا توجد أصناف مضافة لهذا المكان بعد.',
+        foodDesc: 'تحضير طازج وتوصيل سريع في قوص',
+        pharmaDesc: 'منتج متوفر للتوصيل من الصيدلية في قوص',
+        currency: 'ج.م',
+        currencyLong: 'جنيه',
+        addBtn: '+ أضف',
+        btn3d: 'مكونات 3D',
+        itemsCount: n => `${n} صنف`,
+        m3dTitle: name => `مكونات ${name}`,
+        m3dLayers: ['القاعدة / الخبز', 'صوص مميز', 'الحشو الأساسي', 'إضافات طازجة'],
+        layerLbl: (i, p) => `طبقة ${i}: ${p}`,
+        m3dAdd: '+ أضف إلى السلة',
+        checkoutTitle: 'إتمام الطلب',
+        emptyCart: 'السلة فارغة.',
+        nameLbl: 'الاسم', namePh: 'الاسم بالكامل',
+        phoneLbl: 'رقم الموبايل',
+        areaLbl: 'المنطقة في قوص',
+        addrLbl: 'تفاصيل العنوان', addrPh: 'الشارع أو علامة مميزة',
+        sumItems: 'الأصناف:', sumFee: 'التوصيل:', sumTotal: 'الإجمالي:',
+        confirmOrder: 'تأكيد الطلب', sending: 'جاري الإرسال...',
+        orderOk: 'تم تسجيل طلبك بنجاح.',
+        errEmpty: 'أضف صنفاً واحداً على الأقل.',
+        errFields: 'أدخل الاسم ورقم الموبايل.',
+        errConn: 'تعذر الاتصال بالسيرفر.',
+        adminTitle: 'لوحة متابعة الطلبات والمندوبين',
+        adminSub: 'متابعة الطلبات الواردة وتحديث حالاتها وتحصيل الكاش في قوص',
+        adminSearch: 'بحث بالاسم أو الموبايل...',
+        refresh: 'تحديث الطلبات',
+        statAll: 'إجمالي الطلبات',
+        statActive: 'قيد التنفيذ والتوصيل',
+        statDone: 'تم التسليم',
+        statCash: 'المبالغ المحصّلة',
+        statuses: { all: 'الكل', 'قيد التأكيد': 'قيد التأكيد', 'قيد التحضير': 'قيد التحضير', 'خرج للتوصيل': 'خرج للتوصيل', 'تم التسليم': 'تم التسليم', 'ملغي': 'ملغي' },
+        noOrders: 'لا توجد طلبات مطابقة.',
+        orderNum: id => `طلب #${id}`,
+        custPhone: 'العميل والموبايل',
+        custAddr: 'العنوان في قوص',
+        custItems: 'الأصناف',
+        totalLbl: 'الإجمالي:',
+        changeSt: 'تغيير الحالة:',
+        pinTitle: 'دخول لوحة الإدارة',
+        pinSub: 'أدخل الرمز السري لمتابعة الطلبات في قوص',
+        pinBtn: 'دخول',
+        pinErr: 'الرمز السري غير صحيح، حاول مرة أخرى',
+        stUpdated: (id, st) => `تم تحديث الطلب #${id} إلى "${st}"`
+      },
+      en: {
+        brand: 'Qous <span>Talabat</span>',
+        langBtn: 'العربية',
+        clientView: 'Customer App',
+        adminView: 'Admin Panel',
+        cart: 'Cart',
+        heroTitle: 'Food & Pharmacies in Qous',
+        heroSub: 'Choose a store and order meals or pharmacy products directly',
+        searchStore: 'Search restaurants or pharmacies...',
+        cats: { all: 'All', 'مطعم': 'Restaurants', 'مشويات': 'Grills', 'بيتزا': 'Pizza', 'صيدلية': 'Pharmacies', 'بقالة': 'Grocery' },
+        storesTitle: 'Stores & Pharmacies',
+        loading: 'Loading...',
+        storeCount: n => `${n} stores`,
+        noStores: 'No matching stores found.',
+        deliveryInfo: fee => `Delivery ${fee} EGP • 25–35 mins`,
+        menuOf: name => `${name} Menu`,
+        menuFee: fee => `Delivery fee: ${fee} EGP`,
+        noItems: 'No items added for this store yet.',
+        foodDesc: 'Freshly prepared with fast delivery in Qous',
+        pharmaDesc: 'Available for pharmacy delivery in Qous',
+        currency: 'EGP',
+        currencyLong: 'EGP',
+        addBtn: '+ Add',
+        btn3d: '3D Layers',
+        itemsCount: n => `${n} item(s)`,
+        m3dTitle: name => `${name} Ingredients`,
+        m3dLayers: ['Base / Bread', 'Signature Sauce', 'Main Filling', 'Fresh Toppings'],
+        layerLbl: (i, p) => `Layer ${i}: ${p}`,
+        m3dAdd: '+ Add to Cart',
+        checkoutTitle: 'Complete Order',
+        emptyCart: 'Your cart is empty.',
+        nameLbl: 'Full Name', namePh: 'Enter your name',
+        phoneLbl: 'Phone Number',
+        areaLbl: 'Area in Qous',
+        addrLbl: 'Address Details', addrPh: 'Street or nearby landmark',
+        sumItems: 'Subtotal:', sumFee: 'Delivery:', sumTotal: 'Total:',
+        confirmOrder: 'Place Order', sending: 'Sending...',
+        orderOk: 'Your order has been placed successfully.',
+        errEmpty: 'Please add at least one item.',
+        errFields: 'Please enter your name and phone number.',
+        errConn: 'Unable to connect to server.',
+        adminTitle: 'Orders & Delivery Dashboard',
+        adminSub: 'Track incoming orders, update statuses, and manage cash collection in Qous',
+        adminSearch: 'Search by name or phone...',
+        refresh: 'Refresh Orders',
+        statAll: 'Total Orders',
+        statActive: 'In Progress',
+        statDone: 'Delivered',
+        statCash: 'Collected Cash',
+        statuses: { all: 'All', 'قيد التأكيد': 'Pending', 'قيد التحضير': 'Preparing', 'خرج للتوصيل': 'Out for Delivery', 'تم التسليم': 'Delivered', 'ملغي': 'Cancelled' },
+        noOrders: 'No matching orders.',
+        orderNum: id => `Order #${id}`,
+        custPhone: 'Customer & Phone',
+        custAddr: 'Address in Qous',
+        custItems: 'Items',
+        totalLbl: 'Total:',
+        changeSt: 'Status:',
+        pinTitle: 'Admin Panel Login',
+        pinSub: 'Enter PIN to manage Qous orders',
+        pinBtn: 'Login',
+        pinErr: 'Incorrect PIN, please try again',
+        stUpdated: (id, st) => `Order #${id} updated to "${st}"`
+      }
+    };
+
+    const PHOTOS = {
+      burger: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop',
+      shawarma: 'https://images.unsplash.com/photo-1529006557810-274b9b2fc783?w=600&auto=format&fit=crop',
+      pizza: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&auto=format&fit=crop',
+      grill: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=600&auto=format&fit=crop',
+      meals: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=600&auto=format&fit=crop',
+      pharma: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&auto=format&fit=crop',
+      care: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=600&auto=format&fit=crop'
+    };
+
+    function settleFilteredDriver() {
+      const drvQ = (document.getElementById('driverFilterInput')?.value || '').trim().toLowerCase();
+      if (!drvQ) {
+        showToast(lang === 'ar' ? 'اكتب اسم المندوب أولاً في خانة الفلترة' : 'Enter a driver name in the filter first');
+        return;
+      }
+
+      let count = 0;
+      orders.forEach(o => {
+        const isDelivered = (o.status || '').includes('تسليم');
+        const meta = window.settlements[o.id] || {};
+        const drvName = (meta.driver || o.driver_name || '').toLowerCase();
+        if (isDelivered && drvName.includes(drvQ) && !meta.settled) {
+          window.settlements[o.id] = {
+            driver: meta.driver || o.driver_name || '',
+            settled: true
+          };
+          count++;
+        }
+      });
+
+      if (!count) {
+        showToast(lang === 'ar' ? 'لا توجد طلبات مسلمة غير مصفّاة لهذا المندوب' : 'No unsettled delivered orders for this driver');
+        return;
+      }
+
+      saveSettlements();
+      updateAdminStats();
+      renderAdminOrders();
+      showToast(lang === 'ar' ? `تمت تصفية ${count} طلب للمندوب` : `Settled ${count} order(s) for driver`);
+    }
+    function t() { return I18N[lang]; }
+
+    function toggleLang() {
+      lang = lang === 'ar' ? 'en' : 'ar';
+      localStorage.setItem('qous_lang', lang);
+      applyLanguage();
+    }
+
+    function applyLanguage() {
+      const tr = t();
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+
+      document.getElementById('brandTitle').innerHTML = tr.brand;
+      document.getElementById('langToggleBtn').textContent = tr.langBtn;
+      document.getElementById('btnClientView').textContent = tr.clientView;
+      document.getElementById('btnAdminView').textContent = tr.adminView;
+      document.getElementById('cartLabel').textContent = tr.cart;
+
+      document.getElementById('heroTitle').textContent = tr.heroTitle;
+      document.getElementById('heroSub').textContent = tr.heroSub;
+      document.getElementById('searchInput').placeholder = tr.searchStore;
+      document.getElementById('storesSecTitle').textContent = tr.storesTitle;
+
+      document.querySelectorAll('#clientCats .cat-pill').forEach(btn => {
+        btn.textContent = tr.cats[btn.dataset.key] || btn.dataset.key;
+      });
+
+      document.getElementById('adminHeroTitle').textContent = tr.adminTitle;
+      document.getElementById('adminHeroSub').textContent = tr.adminSub;
+      document.getElementById('adminSearch').placeholder = tr.adminSearch;
+      document.getElementById('refreshOrdersBtn').textContent = tr.refresh;
+      document.getElementById('lblStatAll').textContent = tr.statAll;
+      document.getElementById('lblStatActive').textContent = tr.statActive;
+      document.getElementById('lblStatDone').textContent = tr.statDone;
+      document.getElementById('lblStatCash').textContent = tr.statCash;
+
+      document.querySelectorAll('#adminStatusTabs .cat-pill').forEach(btn => {
+        btn.textContent = tr.statuses[btn.dataset.st] || btn.dataset.st;
+      });
+
+      document.getElementById('cartModalTitle').textContent = tr.checkoutTitle;
+      document.getElementById('lblCName').textContent = tr.nameLbl;
+      document.getElementById('cName').placeholder = tr.namePh;
+      document.getElementById('lblCPhone').textContent = tr.phoneLbl;
+      document.getElementById('lblCArea').textContent = tr.areaLbl;
+      document.getElementById('lblCAddr').textContent = tr.addrLbl;
+      document.getElementById('cAddress').placeholder = tr.addrPh;
+      document.getElementById('lblSumItems').textContent = tr.sumItems;
+      document.getElementById('lblSumFee').textContent = tr.sumFee;
+      document.getElementById('lblSumTotal').textContent = tr.sumTotal;
+      document.getElementById('sendOrderBtn').textContent = tr.confirmOrder;
+
+      document.getElementById('pinModalTitle').textContent = tr.pinTitle;
+      document.getElementById('pinModalSub').textContent = tr.pinSub;
+      document.getElementById('pinSubmitBtn').textContent = tr.pinBtn;
+
+      if (stores.length) filterStores();
+      if (activeStore) {
+        document.getElementById('menuTitle').textContent = tr.menuOf(activeStore.name);
+        document.getElementById('menuFee').textContent = tr.menuFee(activeStore.delivery_fee ?? 10);
+        renderMenu();
+      }
+      syncCart();
+      if (orders.length) {
+        updateAdminStats();
+        renderAdminOrders();
+      }
+    }
+
+    function showToast(text) {
+      const el = document.getElementById('toast');
+      el.textContent = text;
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 2200);
+    }
+
+    function switchView(view) {
+      if (view === 'admin') {
+        if (!adminUnlocked) {
+          const inp = document.getElementById('adminPinInput');
+          const err = document.getElementById('pinErrMsg');
+          inp.value = '';
+          err.style.display = 'none';
+          document.getElementById('adminPinModal').classList.add('open');
+          setTimeout(() => inp.focus(), 80);
+          return;
+        }
+        openAdminDashboard();
+      } else {
+        document.getElementById('adminView').style.display = 'none';
+        document.getElementById('clientView').style.display = 'block';
+        document.getElementById('topCartBtn').style.display = 'inline-flex';
+        document.getElementById('btnAdminView').classList.remove('active');
+        document.getElementById('btnClientView').classList.add('active');
+        syncCart();
+      }
+    }
+
+    function verifyAdminPin() {
+      const val = document.getElementById('adminPinInput').value.trim();
+      const err = document.getElementById('pinErrMsg');
+      if (val === ADMIN_PIN) {
+        adminUnlocked = true;
+        closeModal('adminPinModal');
+        openAdminDashboard();
+      } else {
+        err.textContent = t().pinErr;
+        err.style.display = 'block';
+        document.getElementById('adminPinInput').select();
+      }
+    }
+
+    function openAdminDashboard() {
+      document.getElementById('clientView').style.display = 'none';
+      document.getElementById('adminView').style.display = 'block';
+      document.getElementById('topCartBtn').style.display = 'none';
+      document.getElementById('stickyCart').style.display = 'none';
+      document.getElementById('btnClientView').classList.remove('active');
+      document.getElementById('btnAdminView').classList.add('active');
+      loadOrders();
+    }
+
+    function storeBadgeIcon(category = '') {
+      if (category.includes('صيدل')) return '💊';
+      if (category.includes('بقال') || category.includes('سوبر')) return '🛒';
+      return '🍽️';
+    }
+
+    function getItemImage(item) {
+      if (item.image_url) return item.image_url;
+      const name = (item.name || '').toLowerCase();
+      const isPharmaStore = (activeStore?.category || '').includes('صيدل');
+      if (isPharmaStore || /بنادول|بروفين|فلاجيل|دولفين|أوتريفين|اوتريفين|نقط|محلول|مضغوطات|فيتامين|دواء|مسكن/.test(name)) return PHOTOS.pharma;
+      if (/كريم|غسول|شامبو|لوشن|مرطب|معجون|زيت|بودرة|مناديل/.test(name)) return PHOTOS.care;
+      if (/برجر/.test(name)) return PHOTOS.burger;
+      if (/شاورما|كريب|ساندوتش|فول|طعمية/.test(name)) return PHOTOS.shawarma;
+      if (/بيتزا|فطير/.test(name)) return PHOTOS.pizza;
+      if (/كفتة|مشوي|فراخ|كباب|جريل/.test(name)) return PHOTOS.grill;
+      return PHOTOS.meals;
+    }
+
+    function isFoodItem(item) {
+      return !((activeStore?.category || '').includes('صيدل') || /بنادول|بروفين|فلاجيل|دولفين|أوتريفين|اوتريفين|نقط|محلول|مضغوطات|فيتامين|كريم|غسول|شامبو|لوشن|مرطب|معجون|زيت|بودرة|مناديل/i.test(item.name || ''));
+    }
+
+    async function loadStores() {
+      try {
+        const res = await fetch(`${API}/stores`);
+        const data = await res.json();
+        stores = Array.isArray(data) ? data : (data.stores || data.data || []);
+        filterStores();
+      } catch (e) {
+        document.getElementById('storesGrid').innerHTML = `<p style="color:var(--err);font-weight:800;">${t().errConn}</p>`;
+      }
+    }
+
+    function setCat(cat, btn) {
+      currentCat = cat;
+      document.querySelectorAll('#clientCats .cat-pill').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      filterStores();
+    }
+
+    function filterStores() {
+      const tr = t();
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const list = stores.filter(s => {
+        const okCat = currentCat === 'all' || (s.category && s.category.includes(currentCat));
+        const okQ = !q || s.name.toLowerCase().includes(q) || (s.category && s.category.toLowerCase().includes(q));
+        return okCat && okQ;
+      });
+      const grid = document.getElementById('storesGrid');
+      document.getElementById('storesCount').textContent = tr.storeCount(list.length);
+      grid.innerHTML = list.length ? list.map(s => `
+        <div class="store-card ${activeStore?.id === s.id ? 'selected' : ''}" onclick="openStore(${s.id})">
+          <div style="font-size:11px;font-weight:800;color:var(--accent);">${s.category || ''}</div>
+          <h3><span>${storeBadgeIcon(s.category)}</span><span>${s.name}</span></h3>
+          <p>${tr.deliveryInfo(s.delivery_fee ?? 10)}</p>
+        </div>
+      `).join('') : `<p style="color:var(--muted);">${tr.noStores}</p>`;
+    }
+
+    async function openStore(id) {
+      const tr = t();
+      activeStore = stores.find(s => s.id === id);
+      cart = {};
+      filterStores();
+      syncCart();
+      const sec = document.getElementById('menuSection');
+      const grid = document.getElementById('menuGrid');
+      document.getElementById('menuTitle').textContent = tr.menuOf(activeStore.name);
+      document.getElementById('menuFee').textContent = tr.menuFee(activeStore.delivery_fee ?? 10);
+      sec.style.display = 'block';
+      grid.innerHTML = `<p style="color:var(--muted);">${tr.loading}</p>`;
+      try {
+        const res = await fetch(`${API}/stores/${id}/menu`);
+        const data = await res.json();
+        menu = Array.isArray(data) ? data : (data.menu || data.items || data.data || []);
+        renderMenu();
+        sec.scrollIntoView({ behavior: 'smooth' });
+      } catch (e) {
+        grid.innerHTML = `<p style="color:var(--err);">${tr.errConn}</p>`;
+      }
+    }
+
+    function renderMenu() {
+      const tr = t();
+      const grid = document.getElementById('menuGrid');
+      if (!menu.length) {
+        grid.innerHTML = `<p style="color:var(--muted);">${tr.noItems}</p>`;
+        return;
+      }
+      grid.innerHTML = menu.map(it => {
+        const qty = cart[it.id] || 0;
+        const show3d = isFoodItem(it);
+        const desc = it.description || (show3d ? tr.foodDesc : tr.pharmaDesc);
+        return `
+          <div class="dish-card">
+            <div class="dish-photo-box">
+              <img src="${getItemImage(it)}" alt="${it.name}" onerror="this.src='${PHOTOS.meals}'" />
+              <span class="dish-price-chip">${it.price} ${tr.currency}</span>
+              ${show3d ? `<button class="btn-3d-mini" onclick="open3d(${it.id})">${tr.btn3d}</button>` : ''}
+            </div>
+            <div class="dish-body">
+              <div><h4>${it.name}</h4><p>${desc}</p></div>
+              <div class="dish-actions">
+                <span class="price-label">${it.price} ${tr.currency}</span>
+                <div id="ctrl-${it.id}">${renderCtrl(it.id, qty)}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCtrl(id, qty) {
+      if (!qty) return `<button class="add-btn" onclick="changeQty(${id}, 1)">${t().addBtn}</button>`;
+      return `<div class="qty-box"><button class="q-btn" onclick="changeQty(${id}, -1)">-</button><strong style="min-width:18px;text-align:center;">${qty}</strong><button class="q-btn inc" onclick="changeQty(${id}, 1)">+</button></div>`;
+    }
+
+    function changeQty(id, delta) {
+      const next = Math.max(0, (cart[id] || 0) + delta);
+      if (next === 0) delete cart[id];
+      else cart[id] = next;
+      const el = document.getElementById(`ctrl-${id}`);
+      if (el) el.innerHTML = renderCtrl(id, next);
+      syncCart();
+      if (document.getElementById('cartModal').classList.contains('open')) renderCartList();
+    }
+
+    function syncCart() {
+      const tr = t();
+      let count = 0, sum = 0;
+      for (const [id, q] of Object.entries(cart)) {
+        const it = menu.find(m => m.id == id);
+        if (it) { count += q; sum += it.price * q; }
+      }
+      document.getElementById('topCount').textContent = count;
+      const bar = document.getElementById('stickyCart');
+      const isClient = document.getElementById('clientView').style.display !== 'none';
+      if (count > 0 && isClient) {
+        const fee = activeStore?.delivery_fee ?? 10;
+        bar.style.display = 'flex';
+        document.getElementById('stickyInfo').textContent = tr.itemsCount(count);
+        document.getElementById('stickyTotal').textContent = `${sum + fee} ${tr.currencyLong}`;
+      } else {
+        bar.style.display = 'none';
+      }
+    }
+
+    function open3d(id) {
+      const tr = t();
+      const it = menu.find(m => m.id === id);
+      if (!it) return;
+      document.getElementById('m3dTitle').textContent = tr.m3dTitle(it.name);
+      document.getElementById('m3dLayers').innerHTML = tr.m3dLayers.map((p, i) => `<div style="background:#fafaf9;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:800;">${tr.layerLbl(i + 1, p)}</div>`).join('');
+      document.getElementById('m3dAddBtn').textContent = tr.m3dAdd;
+      document.getElementById('m3dAddBtn').onclick = () => { changeQty(it.id, 1); closeModal('modal3d'); };
+      document.getElementById('modal3d').classList.add('open');
+    }
+
+    function renderCartList() {
+      const tr = t();
+      const entries = Object.entries(cart);
+      const list = document.getElementById('cartList');
+      let sum = 0;
+      list.innerHTML = entries.length ? entries.map(([id, q]) => {
+        const it = menu.find(m => m.id == id);
+        if (!it) return '';
+        const sub = it.price * q;
+        sum += sub;
+        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #f5f5f4;font-size:13px;"><span><strong>${q}×</strong> ${it.name}</span><strong>${sub} ${tr.currency}</strong></div>`;
+      }).join('') : `<p style="color:var(--muted);font-size:13px;">${tr.emptyCart}</p>`;
+      const fee = entries.length ? (activeStore?.delivery_fee ?? 10) : 0;
+      document.getElementById('sumItems').textContent = `${sum} ${tr.currencyLong}`;
+      document.getElementById('sumFee').textContent = `${fee} ${tr.currencyLong}`;
+      document.getElementById('sumTotal').textContent = `${sum + fee} ${tr.currencyLong}`;
+    }
+
+    function openCart() {
+      renderCartList();
+      document.getElementById('orderMsg').className = 'msg';
+      document.getElementById('cartModal').classList.add('open');
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    async function sendOrder() {
+      const tr = t();
+      const orderItems = Object.entries(cart).map(([itemId, qty]) => ({ itemId: Number(itemId), qty }));
+      const customerName = document.getElementById('cName').value.trim();
+      const phone = document.getElementById('cPhone').value.trim();
+      const area = document.getElementById('cArea').value;
+      const street = document.getElementById('cAddress').value.trim();
+      const address = street ? `${area} - ${street}` : area;
+      const msg = document.getElementById('orderMsg');
+
+      if (!activeStore || !orderItems.length) { msg.textContent = tr.errEmpty; msg.className = 'msg err'; return; }
+      if (!customerName || !phone) { msg.textContent = tr.errFields; msg.className = 'msg err'; return; }
+
+      const btn = document.getElementById('sendOrderBtn');
+      btn.disabled = true; btn.textContent = tr.sending;
+      try {
+        const res = await fetch(`${API}/orders`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ customerName, phone, address, storeId: activeStore.id, items: orderItems })
+        });
+        const data = await res.json();
+        if (res.ok && data.success !== false) {
+          msg.textContent = tr.orderOk;
+          msg.className = 'msg ok';
+          cart = {}; renderMenu(); syncCart();
+          setTimeout(() => closeModal('cartModal'), 1200);
+        } else {
+          msg.textContent = data.message || tr.errConn;
+          msg.className = 'msg err';
+        }
+      } catch (e) {
+        msg.textContent = tr.errConn;
+        msg.className = 'msg err';
+      } finally {
+        btn.disabled = false; btn.textContent = tr.confirmOrder;
+      }
+    }
+
+    function statusClass(st = '') {
+      if (st.includes('تحضير')) return 'st-preparing';
+      if (st.includes('توصيل')) return 'st-delivery';
+      if (st.includes('تسليم')) return 'st-delivered';
+      if (st.includes('ملغي')) return 'st-cancelled';
+      return 'st-pending';
+    }
+
+    function getOrderTotal(o) { return Number(o.total_amount ?? o.total ?? o.totalPrice ?? 0) || 0; }
+
+    function formatOrderItems(o) {
+      const raw = o.items || o.order_items;
+      if (!raw) return '-';
+      if (Array.isArray(raw)) return raw.map(it => `${it.qty || it.quantity || 1}× ${it.name || it.itemName || `#${it.itemId || it.item_id || ''}`}`).join(', ');
+      if (typeof raw === 'string') {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed.map(it => `${it.qty || 1}× ${it.name || `#${it.itemId || ''}`}`).join(', ');
+        } catch (_) {}
+        return raw;
+      }
+      return '-';
+    }
+
+    async function loadOrders() {
+      const tr = t();
+      const box = document.getElementById('ordersList');
+      box.innerHTML = `<p style="color:var(--muted);">${tr.loading}</p>`;
+      try {
+        const res = await fetch(`${API}/orders`);
+        const data = await res.json();
+        orders = Array.isArray(data) ? data : (data.orders || data.data || []);
+        updateAdminStats();
+        renderAdminOrders();
+      } catch (e) {
+        box.innerHTML = `<p style="color:var(--err);font-weight:800;">${tr.errConn}</p>`;
+      }
+    }
+
+    function updateAdminStats() {
+      const tr = t();
+      const done = orders.filter(o => (o.status || '').includes('تسليم'));
+      const active = orders.filter(o => { const st = o.status || 'قيد التأكيد'; return !st.includes('تسليم') && !st.includes('ملغي'); });
+      const cash = done.reduce((acc, o) => acc + getOrderTotal(o), 0);
+      document.getElementById('stAll').textContent = orders.length;
+      document.getElementById('stActive').textContent = active.length;
+      document.getElementById('stDone').textContent = done.length;
+      document.getElementById('stCash').textContent = `${cash} ${tr.currency}`;
+    }
+
+    function setAdminStatus(st, btn) {
+      adminStatusFilter = st;
+      document.querySelectorAll('#adminStatusTabs .cat-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderAdminOrders();
+    }
+
+    function renderAdminOrders() {
+      const tr = t();
+      const q = document.getElementById('adminSearch').value.trim().toLowerCase();
+      const filtered = orders.filter(o => {
+        const st = o.status || 'قيد التأكيد';
+        const okSt = adminStatusFilter === 'all' || st === adminStatusFilter;
+        const text = `${o.id || ''} ${o.customer_name || o.customerName || ''} ${o.phone || ''} ${o.address || ''}`.toLowerCase();
+        return okSt && (!q || text.includes(q));
+      });
+      const box = document.getElementById('ordersList');
+      if (!filtered.length) {
+        box.innerHTML = `<p style="color:var(--muted);">${tr.noOrders}</p>`;
+        return;
+      }
+      box.innerHTML = filtered.map(o => {
+        const currentSt = o.status || 'قيد التأكيد';
+        const stLabel = tr.statuses[currentSt] || currentSt;
+        const name = o.customer_name || o.customerName || 'Customer';
+        const stObj = stores.find(s => s.id == (o.store_id || o.storeId));
+        const storeLabel = o.store_name || stObj?.name || `#${o.store_id || o.storeId || ''}`;
+        const created = o.created_at ? new Date(o.created_at).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US') : '';
+        return `
+          <div class="order-card">
+            <div class="order-top">
+              <div>
+                <div style="font-size:16px;font-weight:900;">${tr.orderNum(o.id)} — ${storeLabel}</div>
+                <div style="font-size:12px;color:var(--muted);font-weight:700;">${created}</div>
+              </div>
+              <span class="badge ${statusClass(currentSt)}">${stLabel}</span>
+            </div>
+            <div class="order-details">
+              <div class="detail-box"><span>${tr.custPhone}</span><strong>${name} • ${o.phone || '-'}</strong></div>
+              <div class="detail-box"><span>${tr.custAddr}</span><strong>${o.address || '-'}</strong></div>
+              <div class="detail-box"><span>${tr.custItems}</span><strong>${formatOrderItems(o)}</strong></div>
+            </div>
+            <div class="order-foot">
+              <div style="font-size:16px;font-weight:900;color:var(--accent);">${tr.totalLbl} ${getOrderTotal(o)} ${tr.currency}</div>
+              <div class="status-ctrl">
+                <label style="font-size:12px;font-weight:800;color:var(--muted);">${tr.changeSt}</label>
+                <select onchange="changeOrderStatus(${o.id}, this.value)">
+                  ${STATUSES.map(s => `<option value="${s}" ${s === currentSt ? 'selected' : ''}>${tr.statuses[s] || s}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+try {
+          const savedList = JSON.parse(localStorage.getItem('qous_confirmed_orders') || '[]');
+          if (Array.isArray(savedList)) {
+            const idx = savedList.findIndex(item => String(item.id) === String(order.id));
+            if (idx >= 0) {
+              savedList[idx] = {
+                ...savedList[idx],
+                status: 'تم التسليم',
+                collected_amount: collectedAmount,
+                driver_name: driverName,
+                delivery_photo_url: photoUrl,
+                delivered_at: order.delivered_at
+              };
+              localStorage.setItem('qous_confirmed_orders', JSON.stringify(savedList));
+            }
+          }
+        } catch (_) {}
+    async function changeOrderStatus(orderId, status) {
+      const tr = t();
+      try {
+        const res = await fetch(`${API}/orders/${orderId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status })
+        });
+        if (!res.ok) throw new Error();
+        const target = orders.find(x => x.id === orderId);
+        if (target) target.status = status;
+        updateAdminStats();
+        renderAdminOrders();
+        showToast(tr.stUpdated(orderId, tr.statuses[status] || status));
+      } catch (e) {
+        showToast(tr.errConn);
+      }
+    }
+function openDeliveryPhotoViewer(photoUrl, orderId) {
+      if (!photoUrl) return;
+      let viewer = document.getElementById('qousPhotoViewerModal');
+      if (!viewer) {
+        viewer = document.createElement('div');
+        viewer.id = 'qousPhotoViewerModal';
+        viewer.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;z-index:10000;';
+        viewer.innerHTML = `
+          <div id="qousPhotoViewerCaption" style="color:#fff;font-weight:900;margin-bottom:10px;font-size:15px;"></div>
+          <img id="qousPhotoViewerImg" alt="" style="max-width:95vw;max-height:80vh;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.5);" />
+          <button type="button" onclick="document.getElementById('qousPhotoViewerModal').style.display='none'" style="margin-top:14px;padding:8px 18px;border:0;border-radius:10px;background:#fff;color:#111;font-weight:900;cursor:pointer;">إغلاق / Close</button>
+        `;
+        viewer.addEventListener('click', (e) => {
+          if (e.target === viewer) viewer.style.display = 'none';
+        });
+        document.body.appendChild(viewer);
+      }
+      document.getElementById('qousPhotoViewerCaption').textContent =
+        lang === 'ar' ? `صورة إثبات تسليم طلب #${orderId}` : `Delivery Proof — Order #${orderId}`;
+      document.getElementById('qousPhotoViewerImg').src = photoUrl;
+      viewer.style.display = 'flex';
+    }
+
+    function renderDriversCashSummary() {
+      const ordersBox = document.getElementById('ordersList');
+      if (!ordersBox) return;
+
+      let summaryBox = document.getElementById('qousDriversCashBox');
+      if (!summaryBox) {
+        summaryBox = document.createElement('div');
+        summaryBox.id = 'qousDriversCashBox';
+        summaryBox.style.cssText = 'margin-bottom:14px;';
+        ordersBox.parentNode.insertBefore(summaryBox, ordersBox);
+      }
+
+      const byDriver = {};
+      orders.forEach(o => {
+        if (!(o.status || '').includes('تسليم')) return;
+        const meta = window.settlements[o.id] || {};
+        const drv = (meta.driver || o.driver_name || (lang === 'ar' ? 'مندوب غير محدد' : 'Unassigned Driver')).trim();
+        const amt = Number(o.collected_amount ?? getOrderTotal(o) ?? 0) || 0;
+        const isSettled = Boolean(meta.settled || o.cash_settled);
+
+        if (!byDriver[drv]) byDriver[drv] = { unsettled: 0, settled: 0, count: 0 };
+        byDriver[drv].count += 1;
+        if (isSettled) byDriver[drv].settled += amt;
+        else byDriver[drv].unsettled += amt;
+      });
+
+      const entries = Object.entries(byDriver);
+      if (!entries.length) {
+        summaryBox.innerHTML = '';
+        return;
+      }
+
+      summaryBox.innerHTML = `
+        <div style="background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;">
+          <div style="font-weight:900;font-size:14px;margin-bottom:10px;">
+            ${lang === 'ar' ? '💵 ملخص الفلوس المحصّلة مع كل مندوب' : '💵 Collected Cash per Driver'}
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;">
+            ${entries.map(([drv, st]) => `
+              <div style="border:1px solid var(--line);border-radius:12px;padding:10px;background:#fafaf9;">
+                <div style="font-weight:900;font-size:14px;">${drv}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px;">
+                  ${lang === 'ar' ? `طلبات مسلمة: ${st.count}` : `Delivered: ${st.count}`}
+                </div>
+                <div style="font-size:13px;font-weight:900;color:#dc2626;margin-top:6px;">
+                  ${lang === 'ar' ? `في عهدة المندوب: ${st.unsettled} ${t().currency}` : `Unsettled: ${st.unsettled} ${t().currency}`}
+                </div>
+                <div style="font-size:12px;font-weight:800;color:#16a34a;margin-top:2px;">
+                  ${lang === 'ar' ? `تم توريده: ${st.settled} ${t().currency}` : `Settled: ${st.settled} ${t().currency}`}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+    applyLanguage();
+    loadStores();
+  </script>
+</body>
+</html>
