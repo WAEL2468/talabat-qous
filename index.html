@@ -1,10 +1,20 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#ff5a00" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="قوص طلبات" />
   <title>قوص طلبات | Qous Talabat</title>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
       --bg: #f8f6f2;
@@ -17,7 +27,12 @@
       --warn: #b45309;
       --info: #1d4ed8;
       --err: #b91c1c;
-      .driver-summary-box {
+    }
+
+    * { box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--ink); padding-bottom: 96px; }
+
+    .driver-summary-box {
       background: #fff; border: 1px solid var(--line); border-radius: 14px;
       padding: 12px 14px; margin-bottom: 14px; font-size: 13px;
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
@@ -34,7 +49,8 @@
       padding: 6px 11px; border-radius: 8px; border: 1px solid var(--line);
       background: #fff; font-size: 12px; font-weight: 800; cursor: pointer;
     }
-      .settlement-bar {
+    .proof-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .settlement-bar {
       display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
       background: #fafaf9; border: 1px solid var(--line); border-radius: 12px;
       padding: 10px 12px; margin-top: 10px; font-size: 12px;
@@ -48,10 +64,20 @@
     }
     .cash-settled { background: #dcfce7; color: var(--ok); }
     .cash-pending { background: #fef3c7; color: var(--warn); }
-    }
 
-    * { box-sizing: border-box; font-family: 'Cairo', sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--ink); padding-bottom: 96px; }
+    .gps-box {
+      background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 12px; font-size: 12px;
+    }
+    .eta-box {
+      background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 12px; font-size: 12px; color: #14532d;
+    }
+    .gps-btn {
+      background: #1c1917; color: #fff; border: none; border-radius: 8px;
+      padding: 7px 12px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .gps-btn:hover { background: var(--accent); }
 
     .topbar {
       position: sticky; top: 0; z-index: 40;
@@ -66,6 +92,11 @@
       padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer;
     }
     .mode-btn.active { background: #1c1917; color: #fff; border-color: #1c1917; }
+    .track-btn {
+      background: #eff6ff; color: var(--info); border: 1px solid #bfdbfe;
+      padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+    .track-btn:hover { background: #dbeafe; }
     .lang-btn {
       background: #fff; color: var(--accent); border: 1.5px solid var(--accent);
       padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 900; cursor: pointer;
@@ -89,11 +120,13 @@
     }
     .toolbar h1 { margin: 0 0 3px; font-size: 21px; font-weight: 900; }
     .toolbar p { margin: 0; font-size: 13px; color: var(--muted); }
-    .search-box input {
-      width: 280px; max-width: 100%; padding: 10px 14px; border-radius: 12px;
-      border: 1px solid var(--line); font-size: 14px; outline: none;
+    .search-box { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .search-box input, .search-box select {
+      padding: 10px 14px; border-radius: 12px;
+      border: 1px solid var(--line); font-size: 13px; outline: none; background: #fff; font-weight: 700;
     }
-    .search-box input:focus { border-color: var(--accent); }
+    .search-box input { width: 250px; max-width: 100%; }
+    .search-box input:focus, .search-box select:focus { border-color: var(--accent); }
 
     .cats { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 22px; }
     .cat-pill {
@@ -102,35 +135,145 @@
     }
     .cat-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
-    .sec-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .sec-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
     .sec-title h2 { margin: 0; font-size: 18px; font-weight: 900; }
     .sec-title small { color: var(--muted); font-weight: 700; }
 
     .stores-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 16px;
     }
     .store-card {
-      background: var(--card); border: 1.5px solid var(--line); border-radius: 16px;
-      padding: 15px; cursor: pointer; transition: 0.2s;
+      background: var(--card); border: 1.5px solid var(--line); border-radius: 18px;
+      overflow: hidden; cursor: pointer; transition: 0.22s; position: relative;
+      display: flex; flex-direction: column;
     }
-    .store-card:hover { transform: translateY(-2px); }
-    .store-card.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 90, 0, 0.12); }
+    .store-card:hover { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(28, 25, 23, 0.08); }
+    .store-card.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 90, 0, 0.16); }
+    .store-card.closed-store { opacity: 0.72; background: #fafaf9; }
+
+    .store-banner {
+      height: 102px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      position: relative;
+      color: #fff;
+      background-size: cover;
+      background-position: center;
+    }
+    .store-cat-tag {
+      background: rgba(20, 15, 12, 0.62);
+      backdrop-filter: blur(4px);
+      color: #fff;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+    .store-items-count-tag {
+      background: rgba(20, 15, 12, 0.62);
+      backdrop-filter: blur(4px);
+      color: #fff;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 900;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+    .store-logo-badge {
+      width: 52px;
+      height: 52px;
+      border-radius: 15px;
+      background: #fff;
+      border: 3px solid #fff;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 25px;
+      position: absolute;
+      bottom: -24px;
+      inset-inline-start: 15px;
+    }
+    .store-card-body {
+      padding: 30px 15px 15px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      justify-content: space-between;
+    }
+    .store-card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 4px;
+    }
+    .store-mini-emblem {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      color: #fff;
+      flex-shrink: 0;
+    }
     .store-card h3 {
-      margin: 6px 0 4px; font-size: 16px; font-weight: 900;
-      display: flex; align-items: center; gap: 6px;
+      margin: 0; font-size: 15.5px; font-weight: 900; line-height: 1.35;
     }
     .store-card p { margin: 0; font-size: 12px; color: var(--muted); }
+    .store-addr { font-size: 11px; color: #57534e; margin-top: 4px !important; }
+    .eta-pill {
+      display: inline-block; margin-top: 9px; padding: 3px 10px; border-radius: 999px;
+      background: #fff7ed; color: var(--accent); border: 1px solid #fed7aa;
+      font-size: 11px; font-weight: 900; width: fit-content;
+    }
+
+    .active-store-hero {
+      border-radius: 18px;
+      padding: 20px 22px;
+      color: #fff;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+      background-size: cover;
+      background-position: center;
+    }
+    .active-store-hero-main {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .active-store-hero-logo {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      background: #fff;
+      font-size: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
+    }
 
     .menu-section { display: none; margin-top: 30px; }
     .menu-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px;
     }
     .dish-card {
       background: var(--card); border: 1px solid var(--line); border-radius: 16px;
       overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
     }
     .dish-photo-box {
-      position: relative; height: 165px; background: #f3f1ed;
+      position: relative; height: 160px; background: #f3f1ed;
       display: flex; align-items: center; justify-content: center; overflow: hidden;
     }
     .dish-photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -159,6 +302,7 @@
       padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 800; cursor: pointer;
     }
     .add-btn:hover { background: var(--accent); }
+    .add-btn:disabled { background: #a8a29e; cursor: not-allowed; }
 
     .qty-box { display: flex; align-items: center; gap: 8px; }
     .q-btn {
@@ -171,11 +315,11 @@
       position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
       width: calc(100% - 32px); max-width: 560px; z-index: 35;
       background: var(--accent); color: #fff; padding: 13px 20px; border-radius: 16px;
-      display: none; justify-content: space-between; align-items: center; cursor: pointer;
+      display: none; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer;
       box-shadow: 0 14px 28px rgba(255, 90, 0, 0.3);
     }
 
-    .admin-view { display: none; }
+    .admin-view, .driver-view { display: none; }
     .stats-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px;
     }
@@ -217,13 +361,58 @@
       font-size: 13px; font-weight: 800; background: #fff; cursor: pointer;
     }
 
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .panel-box {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .panel-box h3 {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 900;
+    }
+    .inline-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .inline-form input, .inline-form select {
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      font-size: 13px;
+      font-weight: 700;
+      background: #fff;
+    }
+    .mini-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      border: 1px solid #f5f5f4;
+      background: #fafaf9;
+      border-radius: 12px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
     .modal-bg {
       position: fixed; inset: 0; background: rgba(28, 25, 23, 0.55);
       z-index: 50; display: none; align-items: center; justify-content: center; padding: 16px;
     }
     .modal-bg.open { display: flex; }
     .modal-box {
-      background: #fff; width: 100%; max-width: 470px; border-radius: 20px;
+      background: #fff; width: 100%; max-width: 480px; border-radius: 20px;
       padding: 22px; max-height: 90vh; overflow-y: auto; position: relative;
     }
     .close-btn {
@@ -235,10 +424,28 @@
     .field input, .field select {
       width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); font-size: 14px;
     }
+    .pin-row {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .pin-row input {
+      flex: 1; font-size: 15px; font-weight: 800;
+    }
+    .toggle-pin-btn {
+      width: 46px; height: 44px; border-radius: 10px; border: 1px solid var(--line);
+      background: #fafaf9; color: var(--ink); font-size: 18px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .toggle-pin-btn:hover { border-color: var(--accent); background: #fff7ed; }
     .submit-btn {
       width: 100%; padding: 12px; border: none; border-radius: 12px;
       background: var(--accent); color: #fff; font-size: 14px; font-weight: 900; cursor: pointer;
     }
+    .wa-btn {
+      width: 100%; padding: 11px; border: none; border-radius: 12px;
+      background: #16a34a; color: #fff; font-size: 14px; font-weight: 900;
+      cursor: pointer; margin-top: 8px; display: none; text-align: center; text-decoration: none;
+    }
+    .wa-btn:hover { background: #15803d; }
     .msg { margin-top: 10px; padding: 10px; border-radius: 10px; font-size: 13px; font-weight: 800; display: none; }
     .msg.ok { display: block; background: #dcfce7; color: var(--ok); }
     .msg.err { display: block; background: #fee2e2; color: var(--err); }
@@ -247,15 +454,162 @@
       background: #1c1917; color: #fff; padding: 10px 18px; border-radius: 12px;
       font-size: 13px; font-weight: 800; display: none; z-index: 60;
     }
+    .pay-methods {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 4px;
+    }
+    @media (max-width: 520px) {
+      .pay-methods { grid-template-columns: 1fr; }
+    }
+    .pay-option {
+      border: 1.5px solid var(--line);
+      background: #fff;
+      border-radius: 12px;
+      padding: 10px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+      transition: 0.15s;
+    }
+    .pay-option.active {
+      border-color: var(--accent);
+      background: #fff7ed;
+      color: var(--accent);
+    }
+    .wallet-box {
+      display: none;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    .instapay-box {
+      background: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      color: #3b0764;
+    }
+    .vodafone-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #7f1d1d;
+    }
+    .wallet-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: #fff;
+      border-radius: 8px;
+      padding: 7px 10px;
+      margin: 8px 0;
+      font-weight: 900;
+      direction: ltr;
+    }
+    .instapay-row { border: 1px dashed #c4b5fd; }
+    .vodafone-row { border: 1px dashed #fca5a5; }
+    .copy-ipa-btn {
+      background: #6d28d9;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .copy-vf-btn {
+      background: #dc2626;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .drv-action-btn {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: none;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent);
+    }
+    .drv-action-btn.done { background: var(--ok); }
+    .drv-call-btn {
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: var(--info);
+      font-size: 12px;
+      font-weight: 900;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    /* === 3D Exploded Ingredients Modal === */
+    .layers-3d-stage {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      perspective: 900px;
+      margin: 14px 0 18px;
+    }
+    .layer-3d-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(135deg, #ffffff, #fff7ed);
+      border: 1.5px solid #fed7aa;
+      border-radius: 14px;
+      padding: 8px 12px;
+      box-shadow: 0 10px 18px rgba(28, 25, 23, 0.08);
+      transform: rotateX(12deg) translateY(0);
+      transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .layer-3d-card:hover {
+      transform: rotateX(0deg) translateY(-4px) scale(1.02);
+      border-color: var(--accent);
+      box-shadow: 0 14px 24px rgba(255, 90, 0, 0.16);
+    }
+    .layer-3d-img {
+      width: 58px;
+      height: 58px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 2px solid #fff;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.14);
+      flex-shrink: 0;
+    }
+    .layer-3d-info strong {
+      display: block;
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--ink);
+    }
+    .layer-3d-info small {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+    }
   </style>
 </head>
 <body>
-
+<div id="map" style="height: 350px; width: 100%; border-radius: 12px;"></div>
   <header class="topbar">
     <div class="brand" id="brandTitle">قوص <span>طلبات</span></div>
     <div class="nav-group">
       <button class="lang-btn" id="langToggleBtn" onclick="toggleLang()">English</button>
+      <button class="track-btn" id="btnTrackOrder" onclick="openTrackModal()">📦 تتبع طلبي</button>
       <button class="mode-btn active" id="btnClientView" onclick="switchView('client')">واجهة العميل</button>
+      <button class="mode-btn" id="btnDriverView" onclick="switchView('driver')">🏍️ واجهة المندوب</button>
       <button class="mode-btn" id="btnAdminView" onclick="switchView('admin')">لوحة الإدارة</button>
       <button class="cart-btn" id="topCartBtn" onclick="openCart()">
         <span id="cartLabel">السلة</span>
@@ -268,88 +622,223 @@
   <div class="wrap" id="clientView">
     <div class="toolbar">
       <div>
-        <h1 id="heroTitle">أكل وصيدليات مركز قوص</h1>
-        <p id="heroSub">اختر المكان وأضف الأصناف أو الأدوية ومنتجات الصيدلية مباشرة</p>
+        <h1 id="heroTitle">أكل وصيدليات وبقالة مركز قوص</h1>
+        <p id="heroSub">اختر قريتك والمكان لمعرفة وقت الوصول ورسوم التوصيل بدقة</p>
       </div>
       <div class="search-box">
-        <input type="text" id="searchInput" placeholder="ابحث عن مطعم أو صيدلية..." oninput="filterStores()" />
+        <select id="quickAreaSelect" onchange="syncAreaSelection(this.value)" title="اختر قريتك لحساب وقت ورسوم التوصيل">
+          <option value="مدينة قوص - وسط البلد">📍 قوص - وسط البلد</option>
+          <option value="قرقوز">📍 قرقوز</option>
+          <option value="قرية الحراجية">📍 قرية الحراجية</option>
+          <option value="قرية حجازة قبلي">📍 قرية حجازة قبلي</option>
+          <option value="حجازة بحري">📍 حجازة بحري</option>
+          <option value="جراجوس">📍 جراجوس</option>
+          <option value="خزام">📍 خزام</option>
+          <option value="الكرالسة">📍 الكرالسة</option>
+          <option value="الجمالية">📍 الجمالية</option>
+          <option value="الحلة">📍 الحلة</option>
+          <option value="الحمراو">📍 الحمراو</option>
+          <option value="الجعافرة">📍 الجعافرة</option>
+          <option value="الخرنقة">📍 الخرنقة</option>
+          <option value="الشعراني">📍 الشعراني</option>
+          <option value="العقب">📍 العقب</option>
+          <option value="العليقات">📍 العليقات</option>
+          <option value="العيايشة">📍 العيايشة</option>
+          <option value="كراتين">📍 كراتين</option>
+          <option value="المخزن">📍 المخزن</option>
+          <option value="المسيد">📍 المسيد</option>
+          <option value="المعري">📍 المعري</option>
+          <option value="المفرجية">📍 المفرجية</option>
+          <option value="المجارين">📍 المجارين</option>
+          <option value="جزيرة مطيرة">📍 جزيرة مطيرة</option>
+          <option value="شنهور">📍 شنهور</option>
+          <option value="عباسة">📍 عباسة</option>
+        </select>
+        <input type="text" id="searchInput" placeholder="ابحث عن مطعم أو صيدلية أو بقالة..." oninput="filterStores()" />
       </div>
     </div>
 
     <div class="cats" id="clientCats">
       <button class="cat-pill active" data-key="all" onclick="setCat('all', this)">الكل</button>
       <button class="cat-pill" data-key="مطعم" onclick="setCat('مطعم', this)">مطاعم</button>
-      <button class="cat-pill" data-key="مشويات" onclick="setCat('مشويات', this)">مشويات</button>
-      <button class="cat-pill" data-key="بيتزا" onclick="setCat('بيتزا', this)">بيتزا</button>
+      <button class="cat-pill" data-key="كافيه" onclick="setCat('كافيه', this)">كافيهات</button>
       <button class="cat-pill" data-key="صيدلية" onclick="setCat('صيدلية', this)">صيدليات وأدوية</button>
-      <button class="cat-pill" data-key="بقالة" onclick="setCat('بقالة', this)">بقالة</button>
+      <button class="cat-pill" data-key="بقالة" onclick="setCat('بقالة', this)">بقالة وسوبر ماركت</button>
     </div>
 
     <div class="sec-title">
-      <h2 id="storesSecTitle">المتاجر والصيدليات</h2>
+      <h2 id="storesSecTitle">المتاجر والصيدليات في قوص</h2>
       <small id="storesCount">جاري التحميل...</small>
     </div>
     <div id="storesGrid" class="stores-grid"></div>
 
     <section id="menuSection" class="menu-section">
-      <div class="sec-title">
-        <h2 id="menuTitle">الأصناف</h2>
-        <small id="menuFee"></small>
+      <div id="activeStoreBanner" class="active-store-hero">
+        <div class="active-store-hero-main">
+          <div id="activeStoreLogo" class="active-store-hero-logo">🍽️</div>
+          <div>
+            <h2 id="menuTitle" style="margin:0 0 4px;font-size:20px;font-weight:900;">الأصناف</h2>
+            <div id="menuFee" style="font-size:13px;font-weight:700;opacity:0.95;"></div>
+          </div>
+        </div>
+        <span id="activeStoreBadge" style="background:rgba(20,15,12,0.55);padding:5px 12px;border-radius:999px;font-size:12px;font-weight:900;border:1px solid rgba(255,255,255,0.22);"></span>
       </div>
       <div id="menuGrid" class="menu-grid"></div>
     </section>
+  </div>
+
+  <!-- ==================== DRIVER VIEW ==================== -->
+  <div class="wrap driver-view" id="driverView">
+    <div class="toolbar">
+      <div>
+        <h1 id="driverHeroTitle">🏍️ بوابة المندوبين — قوص طلبات</h1>
+        <p id="driverHeroSub">تابع طلباتك المسندة، تواصل مع العميل، وارفع صورة إثبات التسليم</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <select id="driverIdentitySelect" onchange="selectActiveDriver(this.value)" style="padding:9px 13px;border-radius:10px;border:1px solid var(--line);font-size:13px;font-weight:800;background:#fff;">
+          <option value="">-- اختر حساب المندوب --</option>
+        </select>
+        <input type="text" id="driverCustomCodeInput" placeholder="أو اكتب اسمك / كودك (DRV-1)" style="padding:9px 13px;border-radius:10px;border:1px solid var(--line);font-size:13px;font-weight:700;" onkeydown="if(event.key==='Enter') selectActiveDriver(this.value)" />
+        <button class="cart-btn" onclick="selectActiveDriver(document.getElementById('driverCustomCodeInput').value || document.getElementById('driverIdentitySelect').value)">عرض طلباتي</button>
+      </div>
+    </div>
+
+    <div class="stats-grid" id="driverStatsGrid" style="display:none;">
+      <div class="stat-card"><small>طلباتك النشطة الآن</small><strong id="drvStatActive">0</strong></div>
+      <div class="stat-card"><small>تم تسليمها بواسطتك</small><strong id="drvStatDone">0</strong></div>
+      <div class="stat-card"><small>كاش مطلوب توريده للإدارة</small><strong id="drvStatDue" style="color:var(--warn);">0 ج.م</strong></div>
+    </div>
+
+    <div id="driverOrdersList" class="orders-list"></div>
   </div>
 
   <!-- ==================== ADMIN VIEW ==================== -->
   <div class="wrap admin-view" id="adminView">
     <div class="toolbar">
       <div>
-        <h1 id="adminHeroTitle">لوحة متابعة الطلبات والمندوبين</h1>
-        <p id="adminHeroSub">متابعة الطلبات الواردة وتحديث حالاتها وتحصيل الكاش في قوص</p>
+        <h1 id="adminHeroTitle">لوحة متابعة الطلبات والمتاجر</h1>
+        <p id="adminHeroSub">إدارة الطلبات الواردة، التحويلات، المتاجر، والمنيوهات في قوص</p>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <input type="text" id="adminSearch" placeholder="بحث بالاسم أو الموبايل..." oninput="renderAdminOrders()" style="padding:9px 13px;border-radius:10px;border:1px solid var(--line);font-size:13px;" />
-        <button class="cart-btn" id="refreshOrdersBtn" onclick="loadOrders()">تحديث الطلبات</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button type="button" id="soundToggleBtn" onclick="toggleAdminSound()" style="padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:800;cursor:pointer;">
+          🔔 الصوت: مفعّل
+        </button>
+        <button class="cart-btn" id="refreshOrdersBtn" onclick="loadOrders(); loadStores();">تحديث البيانات</button>
+        <button type="button" id="adminLogoutBtn" onclick="logoutAdmin()" style="padding:8px 12px;border-radius:10px;border:1px solid #fecaca;background:#fef2f2;color:var(--err);font-size:12px;font-weight:800;cursor:pointer;">
+          خروج
+        </button>
       </div>
     </div>
 
-    <div class="stats-grid">
-      <div class="stat-card"><small id="lblStatAll">إجمالي الطلبات</small><strong id="stAll">0</strong></div>
-      <div class="stat-card"><small id="lblStatActive">قيد التنفيذ والتوصيل</small><strong id="stActive">0</strong></div>
-      <div class="stat-card"><small id="lblStatDone">تم التسليم</small><strong id="stDone">0</strong></div>
-      <div class="stat-card"><small id="lblStatCash">المبالغ المحصّلة</small><strong id="stCash">0 ج.م</strong></div>
-      <div class="stat-card"><small id="lblStatPendingCash">معلّق للتصفية</small><strong id="stPendingCash">0 ج.م</strong></div>
+    <div class="cats" id="adminMainTabs" style="margin-bottom:16px;">
+      <button class="cat-pill active" id="tabOrdersBtn" onclick="switchAdminTab('orders')">📋 إدارة الطلبات والحسابات</button>
+      <button class="cat-pill" id="tabCatalogBtn" onclick="switchAdminTab('catalog')">🏪 إدارة المتاجر والمنيو</button>
     </div>
 
-    <div class="cats" id="adminStatusTabs">
-      <button class="cat-pill active" data-st="all" onclick="setAdminStatus('all', this)">الكل</button>
-      <button class="cat-pill" data-st="قيد التأكيد" onclick="setAdminStatus('قيد التأكيد', this)">قيد التأكيد</button>
-      <button class="cat-pill" data-st="قيد التحضير" onclick="setAdminStatus('قيد التحضير', this)">قيد التحضير</button>
-      <button class="cat-pill" data-st="خرج للتوصيل" onclick="setAdminStatus('خرج للتوصيل', this)">خرج للتوصيل</button>
-      <button class="cat-pill" data-st="تم التسليم" onclick="setAdminStatus('تم التسليم', this)">تم التسليم</button>
-      <button class="cat-pill" data-st="ملغي" onclick="setAdminStatus('ملغي', this)">ملغي</button>
+    <!-- ADMIN TAB 1: ORDERS -->
+    <div id="adminOrdersSection">
+      <div class="stats-grid">
+        <div class="stat-card"><small id="lblStatAll">إجمالي الطلبات</small><strong id="stAll">0</strong></div>
+        <div class="stat-card"><small id="lblStatActive">قيد التنفيذ والتوصيل</small><strong id="stActive">0</strong></div>
+        <div class="stat-card"><small id="lblStatDone">تم التسليم</small><strong id="stDone">0</strong></div>
+        <div class="stat-card"><small id="lblStatCash">المبالغ المحصّلة</small><strong id="stCash">0 ج.م</strong></div>
+        <div class="stat-card"><small id="lblStatPendingCash">معلّق للتصفية</small><strong id="stPendingCash">0 ج.م</strong></div>
+      </div>
+
+      <div class="cats" id="adminStatusTabs">
+        <button class="cat-pill active" data-st="all" onclick="setAdminStatus('all', this)">الكل</button>
+        <button class="cat-pill" data-st="قيد التأكيد" onclick="setAdminStatus('قيد التأكيد', this)">قيد التأكيد</button>
+        <button class="cat-pill" data-st="قيد التحضير" onclick="setAdminStatus('قيد التحضير', this)">قيد التحضير</button>
+        <button class="cat-pill" data-st="خرج للتوصيل" onclick="setAdminStatus('خرج للتوصيل', this)">خرج للتوصيل</button>
+        <button class="cat-pill" data-st="تم التسليم" onclick="setAdminStatus('تم التسليم', this)">تم التسليم</button>
+        <button class="cat-pill" data-st="ملغي" onclick="setAdminStatus('ملغي', this)">ملغي</button>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <input type="text" id="adminSearch" placeholder="بحث بالاسم أو الموبايل..." oninput="renderAdminOrders()" style="padding:8px 12px;border-radius:10px;border:1px solid var(--line);font-size:13px;" />
+        <input type="text" id="driverFilterInput" placeholder="فلترة باسم المندوب..." oninput="renderAdminOrders()" style="padding:8px 12px;border-radius:10px;border:1px solid var(--line);font-size:13px;" />
+        <select id="settlementFilterSelect" onchange="renderAdminOrders()" style="padding:8px 12px;border-radius:10px;border:1px solid var(--line);font-size:13px;font-weight:800;background:#fff;">
+          <option value="all">كل حالات التسوية</option>
+          <option value="unsettled">غير مصفّى (مطلوب من المندوب)</option>
+          <option value="settled">تمت التصفية</option>
+          <option value="unverified_transfer">تحويل إلكتروني غير مؤكد</option>
+        </select>
+        <button type="button" id="settleDriverBtn" onclick="settleFilteredDriver()" style="padding:8px 14px;border-radius:10px;border:none;background:var(--ok);color:#fff;font-size:13px;font-weight:800;cursor:pointer;">
+          تصفية الكل للمندوب
+        </button>
+        <div id="driverSummaryBox" class="driver-summary-box" style="width:100%;"></div>
+      </div>
+
+      <div id="ordersList" class="orders-list"></div>
     </div>
-<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-      <input type="text" id="driverFilterInput" placeholder="فلترة باسم المندوب..." oninput="renderAdminOrders()" style="padding:8px 12px;border-radius:10px;border:1px solid var(--line);font-size:13px;" />
-      <select id="settlementFilterSelect" onchange="renderAdminOrders()" style="padding:8px 12px;border-radius:10px;border:1px solid var(--line);font-size:13px;font-weight:800;background:#fff;">
-        <option value="all">كل حالات التسوية</option>
-        <option value="unsettled">غير مصفّى (مطلوب من المندوب)</option>
-        <option value="settled">تمت التصفية</option>
-      </select>
-      <button type="button" id="settleDriverBtn" onclick="settleFilteredDriver()" style="padding:8px 14px;border-radius:10px;border:none;background:var(--ok);color:#fff;font-size:13px;font-weight:800;cursor:pointer;">
-        تصفية الكل للمندوب
-      </button>
-      <div id="driverSummaryBox" class="driver-summary-box"></div>
+
+    <!-- ADMIN TAB 2: STORES & MENU CATALOG -->
+    <div id="adminCatalogSection" style="display:none;">
+      <div class="driver-summary-box">
+        <div>
+          <strong>🔄 القائمة الافتراضية الكاملة:</strong>
+          <span style="color:var(--muted);">استعد جميع المطاعم (زاد بريك، الحمزاوي، كشري الإسكندراني، فاميلي، فيرست بروست...) والهايبر ماركت (جملة ماركت، خير زمان) والصيدليات أو ارفعها إلى Supabase.</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="proof-btn" style="border-color:var(--accent);color:var(--accent);" onclick="restoreFullDefaultCatalog()">🔄 استعادة القائمة الافتراضية الكاملة</button>
+          <button type="button" class="gps-btn" onclick="seedDefaultCatalogToSupabase()">رفع المتاجر والمنيوهات لـ Supabase</button>
+        </div>
+      </div>
+
+      <div class="catalog-grid">
+        <div class="panel-box">
+          <h3>🏪 إضافة / إدارة المتاجر والصيدليات (مفتوح / مغلق)</h3>
+          <div class="inline-form">
+            <input type="text" id="newStoreName" placeholder="اسم المتجر أو الصيدلية" />
+            <select id="newStoreCat">
+              <option value="مطعم">مطعم</option>
+              <option value="مطعم ومشويات">مطعم ومشويات</option>
+              <option value="كافيه ومشروبات">كافيه ومشروبات</option>
+              <option value="صيدلية">صيدلية</option>
+              <option value="بقالة وسوبر ماركت">بقالة وسوبر ماركت</option>
+            </select>
+            <input type="text" id="newStoreAddr" placeholder="العنوان في قوص" />
+            <input type="number" id="newStoreFee" placeholder="رسوم التوصيل (10)" value="10" />
+            <input type="number" id="newStorePrep" placeholder="دقائق التحضير (15)" value="15" />
+            <button type="button" class="cart-btn" style="justify-content:center;border-radius:10px;" onclick="adminAddStore()">+ إضافة متجر</button>
+          </div>
+          <div id="adminStoresList"></div>
+        </div>
+
+        <div class="panel-box">
+          <h3>🍽️ إدارة أصناف وأسعار المتجر</h3>
+          <div class="field">
+            <label>اختر المتجر لعرض وإضافة أصنافه</label>
+            <select id="adminMenuStoreSelect" onchange="renderAdminMenuEditor()"></select>
+          </div>
+          <div class="inline-form">
+            <input type="text" id="newItemName" placeholder="اسم الصنف أو الوجبة" />
+            <input type="number" id="newItemPrice" placeholder="السعر بالجنيه" />
+            <input type="text" id="newItemDesc" placeholder="وصف مختصر (اختياري)" />
+            <label class="proof-btn" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 11px;border-radius:10px;">
+              🖼️ اختر صورة أو سكرين
+              <input type="file" id="newItemFile" accept="image/*" style="display:none;" onchange="handleNewItemImageFile(this.files && this.files[0])" />
+            </label>
+            <button type="button" class="cart-btn" style="justify-content:center;border-radius:10px;" onclick="adminAddMenuItem()">+ إضافة صنف</button>
+          </div>
+
+          <div id="newItemPreviewBox" style="display:none;align-items:center;gap:10px;margin-bottom:10px;padding:8px 10px;background:#fafaf9;border:1px solid var(--line);border-radius:10px;font-size:12px;">
+            <img id="newItemPreviewImg" src="" alt="معاينة الوجبة" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--line);" />
+            <span style="flex:1;font-weight:700;">تم تجهيز صورة الوجبة (يمكنك أيضاً لصق سكرين شوت بـ Ctrl+V)</span>
+            <button type="button" class="proof-btn" style="color:var(--err);" onclick="clearNewItemImage()">إزالة</button>
+          </div>
+
+          <div id="adminMenuItemsList"></div>
+        </div>
+      </div>
     </div>
-    <div id="ordersList" class="orders-list"></div>
   </div>
 
   <div id="stickyCart" class="sticky-cart" onclick="openCart()">
-      <strong id="stickyInfo">0 صنف</strong>
-      <strong id="stickyTotal">0 جنيه</strong>
-      <span id="confirmedOrdersCount" class="orders-badge" style="display:none;padding:3px 8px;border-radius:999px;background:var(--ok);color:#fff;font-size:11px;font-weight:900;">0 طلب مؤكد</span>
-      <div id="cartConfirmedOrders"></div>
-    </div>
+    <strong id="stickyInfo">0 صنف</strong>
+    <span id="confirmedOrdersCount" class="orders-badge" style="display:none;padding:3px 8px;border-radius:999px;background:var(--ok);color:#fff;font-size:11px;font-weight:900;">0 طلب مؤكد</span>
+    <strong id="stickyTotal">0 جنيه</strong>
+  </div>
 
   <!-- 3D Modal -->
   <div id="modal3d" class="modal-bg" onclick="if(event.target===this) closeModal('modal3d')">
@@ -358,6 +847,20 @@
       <h3 id="m3dTitle" style="margin:0 0 10px;font-weight:900;">مكونات الصنف</h3>
       <div id="m3dLayers" style="display:grid;gap:8px;margin-bottom:14px;"></div>
       <button class="submit-btn" id="m3dAddBtn">+ أضف إلى السلة</button>
+    </div>
+  </div>
+
+  <!-- Track Order Modal -->
+  <div id="trackModal" class="modal-bg" onclick="if(event.target===this) closeModal('trackModal')">
+    <div class="modal-box">
+      <button class="close-btn" onclick="closeModal('trackModal')">✕</button>
+      <h3 style="margin:0 0 6px;font-weight:900;">📦 تتبع حالة طلبك في قوص</h3>
+      <p style="margin:0 0 12px;font-size:12px;color:var(--muted);">أدخل رقم الموبايل الذي سجلت به الطلب لعرض حالته الحالية</p>
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <input type="tel" id="trackPhoneInput" placeholder="010xxxxxxxx" style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--line);font-size:14px;" onkeydown="if(event.key==='Enter') lookupOrdersByPhone()" />
+        <button type="button" class="gps-btn" onclick="lookupOrdersByPhone()" style="padding:0 16px;">بحث</button>
+      </div>
+      <div id="trackResultsBox" style="display:grid;gap:8px;"></div>
     </div>
   </div>
 
@@ -370,46 +873,138 @@
       <div class="field"><label id="lblCName">الاسم</label><input type="text" id="cName" placeholder="الاسم بالكامل" /></div>
       <div class="field"><label id="lblCPhone">رقم الموبايل</label><input type="tel" id="cPhone" placeholder="010xxxxxxxx" /></div>
       <div class="field">
-        <label id="lblCArea">المنطقة في قوص</label>
-        <select id="cArea">
-          <option value="قوص - وسط البلد">قوص - وسط البلد</option>
-          <option value="قوص - شارع الجمهورية">قوص - شارع الجمهورية</option>
-          <option value="قوص - المحطة">قوص - المحطة</option>
-          <option value="قرية عباسة">قرية عباسة</option>
-          <option value="قرية حجازة">قرية حجازة</option>
-          <option value="قرية خزام">قرية خزام</option>
+        <label id="lblCArea">القرية / المنطقة في قوص</label>
+        <select id="cArea" onchange="syncAreaSelection(this.value)">
+          <option value="مدينة قوص - وسط البلد">مدينة قوص - وسط البلد</option>
+          <option value="قرقوز">قرقوز</option>
+          <option value="قرية الحراجية">قرية الحراجية</option>
+          <option value="قرية حجازة قبلي">قرية حجازة قبلي</option>
+          <option value="حجازة بحري">حجازة بحري</option>
+          <option value="جراجوس">جراجوس</option>
+          <option value="خزام">خزام</option>
+          <option value="الكرالسة">الكرالسة</option>
+          <option value="الجمالية">الجمالية</option>
+          <option value="الحلة">الحلة</option>
+          <option value="الحمراو">الحمراو</option>
+          <option value="الجعافرة">الجعافرة</option>
+          <option value="الخرنقة">الخرنقة</option>
+          <option value="الشعراني">الشعراني</option>
+          <option value="العقب">العقب</option>
+          <option value="العليقات">العليقات</option>
+          <option value="العيايشة">العيايشة</option>
+          <option value="كراتين">كراتين</option>
+          <option value="المخزن">المخزن</option>
+          <option value="المسيد">المسيد</option>
+          <option value="المعري">المعري</option>
+          <option value="المفرجية">المفرجية</option>
+          <option value="المجارين">المجارين</option>
+          <option value="جزيرة مطيرة">جزيرة مطيرة</option>
+          <option value="شنهور">شنهور</option>
+          <option value="عباسة">عباسة</option>
         </select>
       </div>
       <div class="field"><label id="lblCAddr">تفاصيل العنوان</label><input type="text" id="cAddress" placeholder="الشارع أو علامة مميزة" /></div>
+
+      <div class="eta-box" id="orderEtaBox">
+        🏍️ جاري تقدير وقت الوصول وتكلفة التوصيل بالموتوسيكل...
+      </div>
+
+      <div class="gps-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <strong>📍 تحديد أقرب مندوب بالـ GPS</strong>
+          <button type="button" class="gps-btn" onclick="detectCustomerGPS()">تحديد موقعي GPS</button>
+        </div>
+        <div id="nearestDriverInfo" style="color:var(--ink);font-weight:700;">
+          يتم حساب أقرب مندوب بناءً على القرية أو موقعك الجغرافي...
+        </div>
+      </div>
+
+      <div class="field">
+        <label id="lblPayMethod">طريقة الدفع</label>
+        <div class="pay-methods">
+          <button type="button" class="pay-option active" id="payCashBtn" onclick="selectPaymentMethod('cash')">💵 كاش</button>
+          <button type="button" class="pay-option" id="payInstaBtn" onclick="selectPaymentMethod('instapay')">⚡ إنستا باي</button>
+          <button type="button" class="pay-option" id="payVodafoneBtn" onclick="selectPaymentMethod('vodafone_cash')">📱 فودافون كاش</button>
+        </div>
+      </div>
+
+      <div class="wallet-box instapay-box" id="instapayDetailsBox">
+        <div style="font-weight:900;margin-bottom:4px;">⚡ الدفع عبر إنستا باي (InstaPay)</div>
+        <div>حوّل إجمالي الطلب إلى عنوان الدفع التالي ثم اكتب آخر 4 أرقام من رقم العملية أو اسم الحساب المحوِّل:</div>
+        <div class="wallet-row instapay-row">
+          <span id="merchantIpaText">qoustalabat@instapay</span>
+          <button type="button" class="copy-ipa-btn" onclick="copyPaymentAddress('instapay')">نسخ العنوان</button>
+        </div>
+      </div>
+
+      <div class="wallet-box vodafone-box" id="vodafoneDetailsBox">
+        <div style="font-weight:900;margin-bottom:4px;">📱 الدفع عبر فودافون كاش (Vodafone Cash)</div>
+        <div>حوّل إجمالي الطلب إلى رقم المحفظة التالي ثم اكتب رقم الموبايل المحوِّل أو رقم مرجع التحويل:</div>
+        <div class="wallet-row vodafone-row">
+          <span id="merchantVodafoneText">01008189843</span>
+          <button type="button" class="copy-vf-btn" onclick="copyPaymentAddress('vodafone_cash')">نسخ الرقم</button>
+        </div>
+      </div>
+
+      <div class="field" id="paymentRefField" style="display:none;">
+        <input type="text" id="cPaymentRef" placeholder="رقم مرجع التحويل أو رقم المحفظة / الحساب المحوِّل" style="background:#fff;font-size:12px;padding:8px 10px;" />
+      </div>
+
       <div style="background:#fafaf9;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span id="lblSumItems">الأصناف:</span><span id="sumItems">0 جنيه</span></div>
-        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span id="lblSumFee">التوصيل:</span><span id="sumFee">0 جنيه</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span id="lblSumFee">التوصيل (حسب القرية والمسافة):</span><span id="sumFee">0 جنيه</span></div>
         <div style="display:flex;justify-content:space-between;font-size:15px;font-weight:900;color:var(--accent);border-top:1px solid var(--line);padding-top:6px;"><span id="lblSumTotal">الإجمالي:</span><span id="sumTotal">0 جنيه</span></div>
       </div>
       <button class="submit-btn" id="sendOrderBtn" onclick="sendOrder()">تأكيد الطلب</button>
+      <a id="whatsappOrderLink" class="wa-btn" target="_blank" rel="noopener">💬 إرسال تفاصيل الطلب على واتساب</a>
       <div id="orderMsg" class="msg"></div>
+      <div id="cartConfirmedOrders"></div>
     </div>
   </div>
 
-  <!-- Admin PIN Modal -->
+  <!-- Delivery Proof Modal -->
+  <div id="proofModal" class="modal-bg" onclick="if(event.target===this) closeModal('proofModal')">
+    <div class="modal-box" style="max-width:440px;text-align:center;">
+      <button class="close-btn" onclick="closeModal('proofModal')">✕</button>
+      <h3 id="proofModalTitle" style="margin:0 0 10px;font-weight:900;">صورة إثبات التسليم</h3>
+      <img id="proofModalImg" src="" alt="Delivery Proof" style="width:100%;max-height:340px;object-fit:contain;border-radius:12px;border:1px solid var(--line);margin-bottom:12px;" />
+      <div id="proofModalMeta" style="font-size:12px;color:var(--muted);font-weight:700;"></div>
+    </div>
+  </div>
+
+  <!-- Admin Auth Login Modal -->
   <div id="adminPinModal" class="modal-bg" onclick="if(event.target===this) closeModal('adminPinModal')">
-    <div class="modal-box" style="max-width:360px;text-align:center;">
+    <div class="modal-box" style="max-width:400px;">
       <button class="close-btn" onclick="closeModal('adminPinModal')">✕</button>
-      <div style="font-size:32px;margin-bottom:6px;">🔐</div>
-      <h3 id="pinModalTitle" style="margin:0 0 6px;font-weight:900;">دخول لوحة الإدارة</h3>
-      <p id="pinModalSub" style="margin:0 0 14px;font-size:13px;color:var(--muted);">أدخل الرمز السري لمتابعة الطلبات في قوص</p>
+      <div style="text-align:center;font-size:32px;margin-bottom:6px;">🔐</div>
+      <h3 id="pinModalTitle" style="margin:0 0 6px;font-weight:900;text-align:center;">دخول لوحة الإدارة الآمن</h3>
+      <p id="pinModalSub" style="margin:0 0 14px;font-size:13px;color:var(--muted);text-align:center;">سجّل الدخول بحساب مدير قوص طلبات</p>
       <div class="field">
-        <input
-          type="password"
-          id="adminPinInput"
-          maxlength="8"
-          inputmode="numeric"
-          placeholder="••••"
-          style="text-align:center;font-size:20px;letter-spacing:6px;font-weight:900;"
-          onkeydown="if(event.key==='Enter') verifyAdminPin()"
-        />
+        <label>البريد الإلكتروني للإدارة</label>
+        <input type="email" id="adminEmailInput" placeholder="admin@qoustalabat.com" dir="ltr" />
       </div>
-      <button class="submit-btn" id="pinSubmitBtn" onclick="verifyAdminPin()">دخول</button>
+      <div class="field">
+        <label>كلمة المرور</label>
+        <div class="pin-row">
+          <input
+            type="password"
+            id="adminPinInput"
+            autocomplete="current-password"
+            placeholder="••••••••"
+            dir="ltr"
+            onkeydown="if(event.key==='Enter') verifyAdminLogin()"
+          />
+          <button
+            type="button"
+            class="toggle-pin-btn"
+            id="togglePinBtn"
+            onclick="toggleAdminPinVisibility()"
+            aria-label="إظهار كلمة المرور"
+            title="إظهار / إخفاء كلمة المرور"
+          >👁️</button>
+        </div>
+      </div>
+      <button class="submit-btn" id="pinSubmitBtn" onclick="verifyAdminLogin()">دخول آمن</button>
       <div id="pinErrMsg" class="msg err" style="margin-top:10px;"></div>
     </div>
   </div>
@@ -417,26 +1012,1301 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const SETTLEMENTS_KEY = 'qous_driver_settlements';
-    window.settlements = window.settlements || {};
+    const MERCHANT_INSTAPAY_IPA = 'qoustalabat@instapay';
+    const MERCHANT_VODAFONE_CASH = '01008189843';
+    const ADMIN_WHATSAPP = '201067089620';
+    let selectedPaymentMethod = 'cash';
+    let adminSoundEnabled = true;
+
+    (function setupPWA() {
+      const manifest = {
+        name: 'قوص طلبات | Qous Talabat',
+        short_name: 'قوص طلبات',
+        start_url: '.',
+        display: 'standalone',
+        background_color: '#f8f6f2',
+        theme_color: '#ff5a00',
+        icons: [
+          {
+            src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="%23ff5a00"/><text x="50" y="65" font-size="52" text-anchor="middle" fill="white">🏍️</text></svg>',
+            sizes: '192x192',
+            type: 'image/svg+xml'
+          }
+        ]
+      };
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest));
+      document.head.appendChild(link);
+    })();
+
+    function playNewOrderBell() {
+      if (!adminSoundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const notes = [880, 1174.66, 1318.51];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.14);
+          gain.gain.setValueAtTime(0.18, ctx.currentTime + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.14);
+          osc.stop(ctx.currentTime + idx * 0.14 + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    function toggleAdminSound() {
+      adminSoundEnabled = !adminSoundEnabled;
+      const btn = document.getElementById('soundToggleBtn');
+      if (btn) btn.textContent = adminSoundEnabled ? '🔔 الصوت: مفعّل' : '🔕 الصوت: صامت';
+      if (adminSoundEnabled) playNewOrderBell();
+    }
+
+    function selectPaymentMethod(method) {
+      selectedPaymentMethod = method;
+      document.getElementById('payCashBtn')?.classList.toggle('active', method === 'cash');
+      document.getElementById('payInstaBtn')?.classList.toggle('active', method === 'instapay');
+      document.getElementById('payVodafoneBtn')?.classList.toggle('active', method === 'vodafone_cash');
+
+      const instaBox = document.getElementById('instapayDetailsBox');
+      const vfBox = document.getElementById('vodafoneDetailsBox');
+      const refField = document.getElementById('paymentRefField');
+      const refInput = document.getElementById('cPaymentRef');
+
+      if (instaBox) instaBox.style.display = method === 'instapay' ? 'block' : 'none';
+      if (vfBox) vfBox.style.display = method === 'vodafone_cash' ? 'block' : 'none';
+      if (refField) refField.style.display = method === 'cash' ? 'none' : 'block';
+
+      if (refInput) {
+        refInput.placeholder = method === 'vodafone_cash'
+          ? 'رقم المحفظة المحوِّلة أو رقم مرجع فودافون كاش'
+          : 'رقم مرجع التحويل أو اسم حسابك على إنستا باي';
+      }
+    }
+
+    function copyPaymentAddress(method) {
+      const addr = method === 'vodafone_cash' ? MERCHANT_VODAFONE_CASH : MERCHANT_INSTAPAY_IPA;
+      navigator.clipboard?.writeText(addr);
+      if (method === 'vodafone_cash') {
+        showToast(lang === 'ar' ? 'تم نسخ رقم فودافون كاش' : 'Vodafone Cash number copied');
+      } else {
+        showToast(lang === 'ar' ? 'تم نسخ عنوان إنستا باي' : 'InstaPay address copied');
+      }
+    }
+
+    const API = '/api';
+    const SUPABASE_URL = 'https://mjsnlqgoszxhwqedbexz.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_alTqDRPFUoS20bS4F0iuxA_S7rbqJBM';
+    const STORAGE_BUCKET = 'delivery-proofs';
+
+    let sb = null;
+    try {
+      if (window.supabase && SUPABASE_URL.startsWith('https://')) {
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      }
+    } catch (e) {
+      sb = null;
+    }
+
+    let adminUnlocked = false;
+    let lang = localStorage.getItem('qous_lang') || 'ar';
+    let activeDriverIdentity = localStorage.getItem('qous_active_driver') || '';
+
+    const LOCAL_ORDERS_KEY = 'qous_confirmed_orders';
+    const LOCAL_STORES_KEY = 'qous_custom_stores_v5';
+    const LOCAL_MENUS_KEY = 'qous_custom_menus_v5';
+    const SETTLEMENTS_KEY = 'qous_order_settlements_v1';
+
+    const PHOTOS = {
+      burger: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=700&auto=format&fit=crop',
+      shawarma: 'https://images.unsplash.com/photo-1529006557810-274b9b2fc783?w=700&auto=format&fit=crop',
+      pizza: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=700&auto=format&fit=crop',
+      grill: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=700&auto=format&fit=crop',
+      meals: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=700&auto=format&fit=crop',
+      cafe: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=700&auto=format&fit=crop',
+      pharma: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=700&auto=format&fit=crop',
+      care: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=700&auto=format&fit=crop',
+      grocery: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=700&auto=format&fit=crop'
+    };
+
+    const AREA_COORDS = {
+      'مدينة قوص - وسط البلد': { lat: 25.9136, lng: 32.7618 },
+      'قرقوز': { lat: 25.9060, lng: 32.7550 },
+      'قرية الحراجية': { lat: 25.8950, lng: 32.7350 },
+      'قرية حجازة قبلي': { lat: 25.8750, lng: 32.7400 },
+      'حجازة بحري': { lat: 25.8900, lng: 32.7480 },
+      'جراجوس': { lat: 25.9250, lng: 32.7520 },
+      'خزام': { lat: 25.8600, lng: 32.7300 },
+      'الكرالسة': { lat: 25.9510, lng: 32.7880 },
+      'الجمالية': { lat: 25.9480, lng: 32.7700 },
+      'الحلة': { lat: 25.9200, lng: 32.7450 },
+      'الحمراو': { lat: 25.9320, lng: 32.7600 },
+      'الجعافرة': { lat: 25.9100, lng: 32.7400 },
+      'الخرنقة': { lat: 25.9400, lng: 32.7550 },
+      'الشعراني': { lat: 25.9350, lng: 32.7450 },
+      'العقب': { lat: 25.8800, lng: 32.7250 },
+      'العليقات': { lat: 25.8700, lng: 32.7350 },
+      'العيايشة': { lat: 25.9550, lng: 32.7950 },
+      'كراتين': { lat: 25.9180, lng: 32.7650 },
+      'المخزن': { lat: 25.9450, lng: 32.7650 },
+      'المسيد': { lat: 25.9300, lng: 32.7800 },
+      'المعري': { lat: 25.8980, lng: 32.7680 },
+      'المفرجية': { lat: 25.9050, lng: 32.7750 },
+      'المجارين': { lat: 25.9220, lng: 32.7780 },
+      'جزيرة مطيرة': { lat: 25.9150, lng: 32.7300 },
+      'شنهور': { lat: 25.9010, lng: 32.7530 },
+      'عباسة': { lat: 25.9380, lng: 32.7750 }
+    };
+
+    function getStoreBrandStyle(store) {
+      const cat = store?.category || '';
+      if (cat.includes('صيدل')) {
+        return {
+          logo: '💊',
+          color: '#0369a1',
+          bgImage: `linear-gradient(135deg, rgba(6, 78, 59, 0.72), rgba(3, 105, 161, 0.65)), url('${PHOTOS.pharma}')`
+        };
+      }
+      if (cat.includes('بقال') || cat.includes('سوبر') || cat.includes('هايبر')) {
+        return {
+          logo: '🛒',
+          color: '#15803d',
+          bgImage: `linear-gradient(135deg, rgba(20, 83, 45, 0.72), rgba(21, 128, 61, 0.62)), url('${PHOTOS.grocery}')`
+        };
+      }
+      if (cat.includes('كافيه')) {
+        return {
+          logo: '☕',
+          color: '#6d28d9',
+          bgImage: `linear-gradient(135deg, rgba(46, 16, 101, 0.72), rgba(109, 40, 217, 0.62)), url('${PHOTOS.cafe}')`
+        };
+      }
+      const foodPhotos = [PHOTOS.meals, PHOTOS.grill, PHOTOS.burger, PHOTOS.shawarma, PHOTOS.pizza];
+      const idx = Math.abs(Number(store?.id || 0)) % foodPhotos.length;
+      return {
+        logo: '🍽️',
+        color: '#c2410c',
+        bgImage: `linear-gradient(135deg, rgba(28, 15, 10, 0.70), rgba(194, 65, 12, 0.58)), url('${foodPhotos[idx]}')`
+      };
+    }
+
+    const QOUS_DEFAULT_STORES = [
+      { id: 101, name: 'مطعم الحمزاوي - مشويات ووجبات', category: 'مطعم ومشويات', address: 'النصر، مركز قوص / بوهس (24 ساعة)', delivery_fee: 12, prep_mins: 15, lat: 25.9155, lng: 32.7640, is_open: true },
+      { id: 102, name: 'زاد بريك', category: 'مطعم', address: 'أمام بنك مصر الجديد، النصر، قوص', delivery_fee: 12, prep_mins: 15, lat: 25.9162, lng: 32.7648, is_open: true },
+      { id: 103, name: 'كشري الإسكندراني', category: 'مطعم', address: 'وسط البلد، مركز قوص / بوهس', delivery_fee: 10, prep_mins: 12, lat: 25.9136, lng: 32.7618, is_open: true },
+      { id: 104, name: 'كشري وحواوشي', category: 'مطعم', address: 'شارع العجالين، مركز قوص / بوهس', delivery_fee: 10, prep_mins: 13, lat: 25.9118, lng: 32.7540, is_open: true },
+      { id: 105, name: 'فيرست بروست', category: 'مطعم', address: 'ميدان المحطة، مركز قوص / بوهس', delivery_fee: 12, prep_mins: 15, lat: 25.9130, lng: 32.7605, is_open: true },
+      { id: 106, name: 'إكس برجر', category: 'مطعم', address: 'شارع النصر، مركز قوص / بوهس', delivery_fee: 12, prep_mins: 14, lat: 25.9158, lng: 32.7644, is_open: true },
+      { id: 107, name: 'مطعم لذيذ', category: 'مطعم', address: 'شارع الجمهورية، مركز قوص / بوهس', delivery_fee: 12, prep_mins: 14, lat: 25.9140, lng: 32.7620, is_open: true },
+      { id: 108, name: 'مطعم شاورما', category: 'مطعم', address: 'شارع المحطة، مركز قوص / بوهس', delivery_fee: 10, prep_mins: 11, lat: 25.9134, lng: 32.7612, is_open: true },
+      { id: 109, name: 'مطعم فاميلي', category: 'مطعم ومشويات', address: 'وسط المدينة، مركز قوص / بوهس', delivery_fee: 12, prep_mins: 18, lat: 25.9142, lng: 32.7625, is_open: true },
+      { id: 110, name: 'كافيه فاميلي', category: 'كافيه ومشروبات', address: 'العويضات، مركز قوص / بوهس', delivery_fee: 10, prep_mins: 10, lat: 25.9120, lng: 32.7602, is_open: true },
+
+      { id: 201, name: 'صيدلية الحياة', category: 'صيدلية', address: 'النصر، مركز قوص / بوهس (تعمل 24 ساعة)', delivery_fee: 10, prep_mins: 6, lat: 25.9158, lng: 32.7642, is_open: true },
+      { id: 202, name: 'صيدلية الأمل', category: 'صيدلية', address: 'شارع الجمهورية، مركز قوص / بوهس', delivery_fee: 10, prep_mins: 6, lat: 25.9139, lng: 32.7619, is_open: true },
+      { id: 203, name: 'صيدلية د. مصطفى الشندويلي', category: 'صيدلية', address: 'وسط المدينة، مركز قوص / بوهس', delivery_fee: 10, prep_mins: 6, lat: 25.9144, lng: 32.7626, is_open: true },
+      { id: 204, name: 'صيدليات مركز بوهس (النور والشفاء)', category: 'صيدلية', address: 'مركز بوهس الرئيسي، قنا', delivery_fee: 10, prep_mins: 6, lat: 25.9135, lng: 32.7615, is_open: true },
+      { id: 205, name: 'صيدلية د. أحمد حجاج', category: 'صيدلية', address: 'امتداد شارع العجالين، مركز قوص', delivery_fee: 10, prep_mins: 6, lat: 25.9115, lng: 32.7520, is_open: true },
+      { id: 206, name: 'صيدلية د. ابتسام', category: 'صيدلية', address: 'وسط قوص (تعمل 24 ساعة)', delivery_fee: 10, prep_mins: 6, lat: 25.9132, lng: 32.7608, is_open: true },
+
+      { id: 301, name: 'هايبر جملة ماركت', category: 'بقالة وهايبر ماركت', address: 'مدينة قوص، مركز قوص / بوهس', delivery_fee: 10, prep_mins: 8, lat: 25.9148, lng: 32.7630, is_open: true },
+      { id: 302, name: 'هايبر خير زمان', category: 'بقالة وهايبر ماركت', address: 'وسط المدينة، مركز قوص / بوهس (24 ساعة)', delivery_fee: 10, prep_mins: 8, lat: 25.9151, lng: 32.7635, is_open: true },
+      { id: 303, name: 'المحلات الكبيرة في مركز بوهس (هايبر السلام)', category: 'بقالة وهايبر ماركت', address: 'قلب مركز بوهس، قنا', delivery_fee: 10, prep_mins: 8, lat: 25.9137, lng: 32.7621, is_open: true },
+      { id: 304, name: 'سوبر ماركت عباد الرحمن', category: 'بقالة وسوبر ماركت', address: 'مدينة قوص، مركز قوص', delivery_fee: 10, prep_mins: 7, lat: 25.9128, lng: 32.7610, is_open: true },
+      { id: 305, name: 'سوبر ماركت محسن عجلان', category: 'بقالة وسوبر ماركت', address: 'مدينة قوص، مركز قوص', delivery_fee: 10, prep_mins: 7, lat: 25.9135, lng: 32.7628, is_open: true }
+    ];
+
+    const QOUS_DEFAULT_MENUS = {
+      101: [
+        { id: 1011, name: 'وجبة مشويات الحمزاوي ميكس', price: 145, description: 'كفتة + شيش طاووق + أرز بسمتي وسلطات وعيش' },
+        { id: 1012, name: 'نصف فرخة مشوية على الفحم', price: 120, description: 'تقدم مع طحينة وسلطة خضراء وعيش بلدي طازج' },
+        { id: 1013, name: 'فرخة كاملة مشوية على الفحم', price: 225, description: 'تكفي 3-4 أفراد مع أرز بسمتي وسلطات وطحينة' },
+        { id: 1014, name: 'ربع كيلو كفتة ضاني وبتلو', price: 110, description: 'مشوية على الفحم مع بقدونس وطحينة وعيش' },
+        { id: 1015, name: 'وجبة طرب مشوي على الفحم', price: 135, description: 'أصابع طرب متبلة مع أرز وسلطة بلدي وطحينة' },
+        { id: 1016, name: 'ساندوتش كفتة مشوية بلدي', price: 55, description: 'أصابع كفتة على الفحم داخل عيش بلدي مع طحينة' },
+        { id: 1017, name: 'طاجن مكرونة باللحمة المفرومة', price: 70, description: 'مكرونة فرن ساخنة بالصلصة واللحم البلدي' },
+        { id: 1018, name: 'حواوشي إسكندراني لحم بلدي', price: 60, description: 'رغيف حواوشي مقرمش محشو لحم بلدي متبل' }
+      ],
+      102: [
+        { id: 1021, name: 'وجبة زاد بريك الخاصة (برجر دبل)', price: 115, description: 'قطعتين برجر بقري + جبنة شيدر + بطاطس وصوص' },
+        { id: 1022, name: 'كريب زاد بريك سوبر كرانشي', price: 85, description: 'قطع دجاج مقرمش مع موتزاريلا وصوص باربكيو' },
+        { id: 1023, name: 'بيتزا زاد بريك سوبر سوبريم', price: 130, description: 'ميكس لحوم وخضار وجبنة موتزاريلا مطاطة' },
+        { id: 1024, name: 'بيتزا مارجريتا كلاسيك', price: 95, description: 'صلصة طماطم إيطالي مع موتزاريلا وزعتر' },
+        { id: 1025, name: 'كريب شاورما فراخ وموتزاريلا', price: 80, description: 'شرائح شاورما متبلة مع بطاطس وتومية' },
+        { id: 1026, name: 'وجبة زاد بريك ستربس 6 قطع', price: 125, description: '6 قطع ستربس مقرمشة + أرز ريزو + بطاطس + صوصات' },
+        { id: 1027, name: 'ساندوتش زنجر سوبريم', price: 75, description: 'صدر دجاج مقرمش حار مع خس ومايونيز' },
+        { id: 1028, name: 'فطيرة شرقي سجق وجبن', price: 110, description: 'فطير مشلتت محشو سجق بلدي وميكس جبن' }
+      ],
+      103: [
+        { id: 1031, name: 'طبق كشري إسكندراني كلاسيك', price: 35, description: 'أرز وعدس أصفر ومكرونة وحمص وبصل مقرمش وصلصة' },
+        { id: 1032, name: 'طاجن كشري إسكندراني باللحمة', price: 75, description: 'كشري ساخن مع قطع لحم متبلة في الطاجن' },
+        { id: 1033, name: 'طاجن كشري بالبشاميل', price: 65, description: 'طبقة كشري غنية مع بشاميل كريمي محمر' },
+        { id: 1034, name: 'وجبة كشري عائلي (4 أطباق)', price: 130, description: '4 أطباق كبيرة مع زجاجات صلصة ودقة وشطة' },
+        { id: 1035, name: 'ساندوتش كبدة إسكندراني بلدي', price: 45, description: 'كبدة طازجة بالثوم والفلفل والكمون في عيش بلدي' },
+        { id: 1036, name: 'أرز بلبن إسكندراني بالمكسرات', price: 30, description: 'أرز بلبن بارد أو ساخن مع جوز الهند والزبيب' }
+      ],
+      104: [
+        { id: 1041, name: 'وجبة حواوشي بلدي باللحم (رغيفين)', price: 85, description: 'رغيفين حواوشي لحم بلدي متبل مع طحينة ومخلل' },
+        { id: 1042, name: 'حواوشي لحم وموتزاريلا بالفرن', price: 65, description: 'حشوة لحم بلدي مع جبنة موتزاريلا مطاطة' },
+        { id: 1043, name: 'حواوشي سجق شرقي حار', price: 60, description: 'سجق متبل مع فلفل ألوان وجبن داخل عيش مقرمش' },
+        { id: 1044, name: 'طبق كشري وحواوشي كومبو', price: 95, description: 'طبق كشري كبير + رغيف حواوشي لحم بلدي + سلطة' },
+        { id: 1045, name: 'طاجن كشري كبير بالصلصة والدقة', price: 45, description: 'مكونات طازجة مع دقة ثوم وليمون وشطة' },
+        { id: 1046, name: 'بطاطس محمرة بالبهارات والطحينة', price: 30, description: 'بطاطس مقرمشة ساخنة' }
+      ],
+      105: [
+        { id: 1051, name: 'وجبة فيرست بروست 4 قطع', price: 135, description: '4 قطع دجاج بروستد مقرمش + بطاطس + تومية + عيش' },
+        { id: 1052, name: 'وجبة فيرست بروست 8 قطع عائلية', price: 255, description: '8 قطع بروستد + بطاطس كبيرة + 2 تومية + كول سلو + عيش' },
+        { id: 1053, name: 'وجبة تشيكن ستربس 5 قطع', price: 110, description: '5 أصابع دجاج مقرمشة + أرز ريزو + صوص باربكيو' },
+        { id: 1054, name: 'ساندوتش بروستد كرانشي', price: 75, description: 'قطعة دجاج مقرمشة مع خس وجبنة شيدر وصوص خاص' },
+        { id: 1055, name: 'وجبة أطفال كرسبي ناجتس', price: 70, description: '6 قطع ناجتس + بطاطس مقرمشة + عصير' },
+        { id: 1056, name: 'ريزو دجاج سبايسي بالجبنة', price: 68, description: 'أرز مبهر مع قطع دجاج حارة وصوص شيدر' }
+      ],
+      106: [
+        { id: 1061, name: 'إكس برجر سنجل كلاسيك', price: 75, description: 'برجر لحم بقري مشوي + شيدر + خس وطماطم وصوص إكس' },
+        { id: 1062, name: 'إكس برجر دبل شيدر وبيف بيكون', price: 115, description: 'قطعتين برجر بقري + طبقتين شيدر + بيكون بقري' },
+        { id: 1063, name: 'إكس برجر تربل وحوش', price: 155, description: '3 قطع برجر بقري + 3 شرائح جبنة + صوص مدخن' },
+        { id: 1064, name: 'إكس تشيكن برجر مقرمش', price: 85, description: 'صدر دجاج كرسبي مع صوص رانش وجبنة شيدر' },
+        { id: 1065, name: 'وجبة إكس برجر كومبو', price: 135, description: 'ساندوتش برجر دبل + بطاطس ويدجز + مشروب غازي' },
+        { id: 1066, name: 'فرايز إكس بالجبنة والهالبينو', price: 52, description: 'بطاطس مقرمشة بصوص الشيدر الساخن' }
+      ],
+      107: [
+        { id: 1071, name: 'وجبة لذيذ مشويات مشكلة', price: 140, description: 'كفتة + شيش طاووق + أرز بسمتي + طحينة وسلطات' },
+        { id: 1072, name: 'طاجن لحمة بالبصل في الفرن', price: 125, description: 'قطع لحم طرية مع بصل مكرمل وصوص غني' },
+        { id: 1073, name: 'وجبة نصف فرخة محمرة ومخللة', price: 118, description: 'نصف فرخة محمرة مع أرز بالشعرية وملوخية وسلطة' },
+        { id: 1074, name: 'طاجن مكرونة بالبشاميل والدجاج', price: 78, description: 'مكرونة بشاميل غنية بقطع الدجاج والجبن' },
+        { id: 1075, name: 'ساندوتش سجق بلدي بالجبنة', price: 52, description: 'سجق بلدي متبل داخل عيش فينو أو بلدي' },
+        { id: 1076, name: 'شوربة لسان عصفور باللحم', price: 35, description: 'شوربة ساخنة طازجة' }
+      ],
+      108: [
+        { id: 1081, name: 'ساندوتش شاورما فراخ سوري كبير', price: 65, description: 'شاورما دجاج متبلة على السيخ مع تومية ومخلل وبطاطس' },
+        { id: 1082, name: 'ساندوتش شاورما لحمة بلدي', price: 75, description: 'شرائح لحم متبلة مع طحينة وبقدونس وبصل سماق' },
+        { id: 1083, name: 'وجبة شاورما عربي فراخ (8 قطع)', price: 135, description: '8 قطع شاورما سوري + بطاطس + تومية + كاتشب ومخلل' },
+        { id: 1084, name: 'وجبة شاورما عربي لحمة (8 قطع)', price: 155, description: '8 قطع شاورما لحم + بطاطس + طحينة + ثومية ومخلل' },
+        { id: 1085, name: 'فتة شاورما فراخ بالأرز والعيش المحمص', price: 115, description: 'أرز مبهر + عيش مقرمش + شاورما + صوص ثومية وطحينة' },
+        { id: 1086, name: 'بوكس شاورما ميكس عائلي', price: 240, description: 'تشكيلة ساندوتشات وقطع عربي فراخ ولحمة مع بطاطس وصوصات' }
+      ],
+      109: [
+        { id: 1091, name: 'صينية فاميلي مشويات عائلية', price: 340, description: 'كفتة + طرب + شيش + ريش ضاني مع أرز وسلطات' },
+        { id: 1092, name: 'نصف كيلو كفتة مشوية على الفحم', price: 210, description: 'كفتة طازجة مع طحينة وسلطة بلدي وعيش سخن' },
+        { id: 1093, name: 'طاجن عكاوي بالبصل في الفرن', price: 195, description: 'قطع عكاوي طرية مع بطاطس وفلفل وصوص غني' },
+        { id: 1094, name: 'وجبة شيش طاووق أرز بسمتي', price: 135, description: 'أسياخ شيش طاووق متبلة مع أرز بسمتي وتومية' },
+        { id: 1095, name: 'وجبة حمام محشي أرز أو فريك (جوز)', price: 185, description: 'جوز حمام محشي ومشوي أو محمر مع شوربة وسلطة' },
+        { id: 1096, name: 'طاجن بامية باللحمة الضاني', price: 145, description: 'بامية طازجة مع لحم ضاني في طاجن فخار' }
+      ],
+      110: [
+        { id: 1101, name: 'آيس لاتيه كراميل فاميلي', price: 45, description: 'إسبريسو طازج مع حليب بارد وصوص كراميل' },
+        { id: 1102, name: 'وافل نوتيلا ومكسرات', price: 60, description: 'وافل ساخن مغطى بشوكولاتة نوتيلا وبندق' },
+        { id: 1103, name: 'عصير مانجو طبيعي فريش', price: 35, description: 'مانجو طبيعية 100% بدون أي إضافات' },
+        { id: 1104, name: 'موكا بارد بالكريمة', price: 50, description: 'قهوة مثلجة بالشوكولاتة وكريمة الخفق' },
+        { id: 1105, name: 'سموزي فراولة وموز', price: 40, description: 'مشروب فواكه طبيعية مثلج ومنعش' },
+        { id: 1106, name: 'قهوة تركي محوجة دبل', price: 25, description: 'بن محمص طازج على الرمل' },
+        { id: 1107, name: 'طاجن أم علي بالمكسرات', price: 55, description: 'رقائق بالقشطة والحليب والمكسرات الساخنة' }
+      ],
+      201: [
+        { id: 2011, name: 'دواء بنادول إكسترا (24 قرص)', price: 52, description: 'مسكن سريع للألم والصداع وخافض للحرارة' },
+        { id: 2012, name: 'دواء فيتامين سي فوار 1000 مجم', price: 48, description: 'لدعم المناعة ومقاومة البرد — 10 أقراص' },
+        { id: 2013, name: 'محلول معالجة الجفاف للأطفال', price: 25, description: 'أكياس سريعة الذوبان لتعويض السوائل' },
+        { id: 2014, name: 'دواء كونجستال أقراص للبرد والرشح', price: 36, description: 'لعلاج أعراض البرد والإنفلونزا واحتقان الأنف' },
+        { id: 2015, name: 'دواء أوجمنتين 1 جم مضاد حيوي (14 قرص)', price: 128, description: 'مضاد حيوي واسع المجال (يصرف بوصفة طبية)' },
+        { id: 2016, name: 'بانتينول كريم مرطب للجلد 50 جم', price: 34, description: 'ملطف ومجدد لخلايا البشرة والحروق البسيطة' },
+        { id: 2017, name: 'كحول طبي مطهر 70% بخاخ 250 مل', price: 30, description: 'لتعقيم اليدين والأسطح' },
+        { id: 2018, name: 'دواء سيتال شراب خافض حرارة للأطفال', price: 26, description: 'خافض حرارة ومسكن آمن للأطفال' },
+        { id: 2019, name: 'دواء أنتي كوكس / مطهر معوي كبسولات', price: 42, description: 'لعلاج التهابات المعدة والنزلات المعوية' },
+        { id: 2020, name: 'جهاز قياس السكر بالشرائط', price: 390, description: 'قياس دقيق وسريع خلال 5 ثوانٍ' }
+      ],
+      202: [
+        { id: 2021, name: 'دواء بروفين 400 مجم (30 قرص)', price: 54, description: 'مسكن للآلام ومضاد للالتهابات وخافض للحرارة' },
+        { id: 2022, name: 'أوتريفين نقط للأنف للكبار', price: 28, description: 'لإزالة احتقان وانسداد الأنف السريع' },
+        { id: 2023, name: 'دواء كتافلام 50 مجم (20 قرص)', price: 62, description: 'مسكن قوي لآلام الأسنان والعظام والصداع' },
+        { id: 2024, name: 'ستربسلز أقراص استحلاب للحلق', price: 75, description: 'لتهدئة التهاب واحتقان الزور' },
+        { id: 2025, name: 'دواء انتينال كبسولات مطهر معوي', price: 42, description: 'لعلاج النزلات المعوية والإسهال الحاد' },
+        { id: 2026, name: 'فولتارين جل موضعي 50 جم', price: 58, description: 'لتخفيف آلام العضلات والمفاصل والشد العضلي' },
+        { id: 2027, name: 'بلاستر طبي للجروح (علبة 20 قطعة)', price: 22, description: 'مقاوم للماء ومعقم لحماية الجروح البسيطة' },
+        { id: 2028, name: 'دواء كلاريتين 10 مجم للحساسية', price: 68, description: 'مضاد للحساسية والهرش لا يسبب النعاس' },
+        { id: 2029, name: 'دواء جافيسكون شراب للحموضة 200 مل', price: 85, description: 'تخفيف فوري لحرقة المعدة وارتجاع المريء' },
+        { id: 2030, name: 'ترمومتر رقمي لقياس الحرارة', price: 65, description: 'قراءة سريعة ودقيقة خلال ثوانٍ' }
+      ],
+      203: [
+        { id: 2031, name: 'دواء فلاجيل 500 مجم (20 قرص)', price: 32, description: 'مطهر معوي ومضاد للطفيليات واسع المجال' },
+        { id: 2032, name: 'شامبو طبي للقشرة نيزابكس 200 مل', price: 110, description: 'علاج فعال لقشرة الشعر والتهابات فروة الرأس' },
+        { id: 2033, name: 'دواء فيتامين د3 5000 وحدة (30 كبسولة)', price: 95, description: 'لدعم صحة العظام والمناعة' },
+        { id: 2034, name: 'قطرة مرطبة للعين سيستان 15 مل', price: 135, description: 'لإزالة جفاف وإجهاد العين' },
+        { id: 2035, name: 'دواء أوميبرازول 20 مجم للمعدة (14 كبسولة)', price: 48, description: 'لتقليل حموضة المعدة وحماية جدار المعدة' },
+        { id: 2036, name: 'دواء ميوكوسول شراب مذيب للبلغم', price: 34, description: 'لتسهيل طرد البلغم وتهدئة الكحة' },
+        { id: 2037, name: 'قطن طبي معقم 250 جم + شاش معقم', price: 40, description: 'مستلزمات غيار وتضميد الجروح' },
+        { id: 2038, name: 'دواء فيتامين ب المركب مقوي للأعصاب', price: 56, description: 'لدعم الأعصاب وتقليل الإرهاق' },
+        { id: 2039, name: 'مقياس ضغط دم إلكتروني للذراع', price: 720, description: 'شاشة واضحة وقياس دقيق في المنزل' },
+        { id: 2040, name: 'كريم مرطب للبشرة الجافة 100 جم', price: 85, description: 'ترطيب عميق وآمن للاستخدام اليومي' }
+      ],
+      204: [
+        { id: 2041, name: 'دواء بنادول أدفانس مسكن وخافض حرارة', price: 46, description: 'امتصاص سريع للصداع وآلام الجسم' },
+        { id: 2042, name: 'دواء 123 أقراص للبرد والإنفلونزا', price: 35, description: 'لعلاج الرشح والعطس والصداع والاحتقان' },
+        { id: 2043, name: 'دواء سيتال شراب + نقط أطفال', price: 45, description: 'مجموعة خافض حرارة ومسكن للأطفال والرضع' },
+        { id: 2044, name: 'دواء ديفيدو مسكن للآلام والالتهابات', price: 50, description: 'لتخفيف آلام المفاصل والأسنان والظهر' },
+        { id: 2045, name: 'دواء كولد فري شراب للبرد والكحة', price: 32, description: 'مناسب للأطفال والكبار لتخفيف أعراض البرد' },
+        { id: 2046, name: 'حفاضات أطفال عبوة توفير (40 قطعة)', price: 215, description: 'امتصاص عالي ونعومة فائقة طوال الليل' },
+        { id: 2047, name: 'مناديل مبللة للأطفال بدون كحول (72 منديل)', price: 42, description: 'مناسبة للبشرة الحساسة' },
+        { id: 2048, name: 'محلول ملحي معقم للأنف والعيون', price: 24, description: 'لطيف وآمن للتنظيف اليومي' },
+        { id: 2049, name: 'كريم سودو للعناية ببشرة الأطفال 125 جم', price: 165, description: 'حماية وعلاج التهابات الحفاضات' },
+        { id: 2050, name: 'دواء فيتامينات متعددة شراب للأطفال', price: 64, description: 'فاتح للشهية ومقوي عام للنمو' }
+      ],
+      205: [
+        { id: 2051, name: 'دواء بروفين 600 مجم (20 قرص)', price: 58, description: 'مسكن قوي ومضاد للالتهاب' },
+        { id: 2052, name: 'دواء كتافلام 50 مجم (20 قرص)', price: 62, description: 'لتسكين الآلام الحادة' },
+        { id: 2053, name: 'دواء انتينال مطهر معوي', price: 42, description: 'لعلاج النزلات المعوية' },
+        { id: 2054, name: 'أوتريفين نقط للأنف', price: 28, description: 'لإزالة احتقان الأنف' },
+        { id: 2055, name: 'فولتارين جل موضعي', price: 58, description: 'لتخفيف آلام العضلات والمفاصل' },
+        { id: 2056, name: 'ستربسلز أقراص استحلاب', price: 75, description: 'لتهدئة التهاب الحلق' },
+        { id: 2057, name: 'بلاستر طبي للجروح', price: 22, description: 'حماية ومعقم للجروح' },
+        { id: 2058, name: 'دواء جافيسكون شراب للحموضة', price: 85, description: 'لعلاج الحموضة والارتجاع' }
+      ],
+      206: [
+        { id: 2061, name: 'دواء بنادول إكسترا (24 قرص)', price: 52, description: 'مسكن سريع للصداع وخافض للحرارة' },
+        { id: 2062, name: 'دواء سيتال شراب للأطفال', price: 26, description: 'خافض حرارة ومسكن آمن' },
+        { id: 2063, name: 'دواء فيتامين سي فوار 1000 مجم', price: 48, description: 'لدعم المناعة' },
+        { id: 2064, name: 'كحول طبي مطهر 70%', price: 30, description: 'لتعقيم اليدين والأسطح' },
+        { id: 2065, name: 'بانتينول كريم مرطب للجلد', price: 34, description: 'ملطف ومجدد للبشرة' },
+        { id: 2066, name: 'محلول معالجة الجفاف', price: 25, description: 'لتعويض السوائل والأملاح' },
+        { id: 2067, name: 'ترمومتر رقمي للحرارة', price: 65, description: 'قياس سريع ودقيق' },
+        { id: 2068, name: 'شاش وقطن طبي معقم', price: 40, description: 'للإسعافات الأولية' }
+      ],
+      301: [
+        { id: 3011, name: 'شيكارة أرز مصري فاخر 5 كجم', price: 145, description: 'حبة عريضة منقى وجاهز للطهي' },
+        { id: 3012, name: 'زيت طهي خليط 1 لتر', price: 68, description: 'زجاجة 1 لتر للقلي والطهي اليومي' },
+        { id: 3013, name: 'سكر أبيض ناعم 1 كجم', price: 34, description: 'عبوة 1 كجم سكر قصب نقي' },
+        { id: 3014, name: 'مكرونة قلم 400 جم (عرض 4 أكياس)', price: 52, description: 'مكرونة من القمح الفاخر' },
+        { id: 3015, name: 'عدس أصفر منقى 1 كجم', price: 64, description: 'درجة أولى سريع التسوية' },
+        { id: 3016, name: 'فول تدميس بلدي 1 كجم', price: 56, description: 'حبة كبيرة ممتازة للتدميس' },
+        { id: 3017, name: 'مسحوق غسيل أوتوماتيك 3 كجم', price: 165, description: 'نظافة فائقة ورائحة منعشة' },
+        { id: 3018, name: 'سمن نباتي 700 جم', price: 72, description: 'عبوة عائلية للطبخ والحلويات' },
+        { id: 3019, name: 'صلصة طماطم برطمان 360 جم', price: 26, description: 'صلصة مركزة طبيعية' },
+        { id: 3020, name: 'كرتونة مياه معدنية (12 زجاجة)', price: 78, description: 'مياه نقية للتوصيل للمنزل' }
+      ],
+      302: [
+        { id: 3021, name: 'حليب كامل الدسم 1 لتر (عبوة)', price: 44, description: 'حليب طبيعي معقم طويل الأجل' },
+        { id: 3022, name: 'جبنة بيضاء فيتا 500 جم', price: 48, description: 'عبوة 500 جرام طازجة' },
+        { id: 3023, name: 'مكرونة قلم 400 جم (3 أكياس)', price: 39, description: 'عرض 3 أكياس مكرونة' },
+        { id: 3024, name: 'جبنة رومي قديمة شرائح 250 جم', price: 72, description: 'طعم غني ومعتق' },
+        { id: 3025, name: 'لانشون بقري سادة 250 جم', price: 46, description: 'طازج للسندوتشات' },
+        { id: 3026, name: 'زبادي طبيعي (عرض 6 علب)', price: 42, description: 'طازج ومغذي' },
+        { id: 3027, name: 'عسل نحل طبيعي برطمان 450 جم', price: 95, description: 'عسل زهور طبيعي 100%' },
+        { id: 3028, name: 'تونة قطع سهلة الفتح 185 جم', price: 54, description: 'تونة قطع في زيت نباتي' },
+        { id: 3029, name: 'شاي ناعم 250 جم', price: 58, description: 'شاي أسود فاخر' },
+        { id: 3030, name: 'مناديل مطبخ رول كبير (2 بكرة)', price: 44, description: 'قوة امتصاص عالية' }
+      ],
+      303: [
+        { id: 3031, name: 'كرتونة بيض أحمر بلدي (30 بيضة)', price: 165, description: 'إنتاج مزارع يومي طازج' },
+        { id: 3032, name: 'أرز بسمتي هندي 2 كجم', price: 118, description: 'حبة طويلة مثالية للمشاوي والكبسة' },
+        { id: 3033, name: 'زيت ذرة نقي 1.6 لتر', price: 138, description: 'خفيف وصحي للطبخ والقلي' },
+        { id: 3034, name: 'دقيق أبيض فاخر 1 كجم', price: 28, description: 'للمخبوزات والحلويات والفطير' },
+        { id: 3035, name: 'حلاوة طحينية سادة 500 جم', price: 62, description: 'سمسم طبيعي 100%' },
+        { id: 3036, name: 'مربى فراولة قطع 380 جم', price: 36, description: 'طبيعية بدون ألوان صناعية' },
+        { id: 3037, name: 'صابون سائل للأطباق 1 لتر', price: 32, description: 'برائحة الليمون المركز' },
+        { id: 3038, name: 'منظف أرضيات ومعطر 1 لتر', price: 38, description: 'نظافة ورائحة تدوم طويلاً' },
+        { id: 3039, name: 'باكت عصائر متنوعة (6 عبوات)', price: 48, description: 'عصائر منعشة للأطفال والكبار' }
+      ],
+      304: [
+        { id: 3041, name: 'كرتونة بيض أحمر بلدي (30 بيضة)', price: 165, description: 'إنتاج مزارع يومي طازج' },
+        { id: 3042, name: 'شاي ناعم 250 جم', price: 58, description: 'عبوة ربع كيلو شاي أسود فاخر' },
+        { id: 3043, name: 'تونة قطع 185 جم', price: 54, description: 'تونة قطع في زيت نباتي' },
+        { id: 3044, name: 'حلاوة طحينية 500 جم', price: 62, description: 'سمسم طبيعي 100%' },
+        { id: 3045, name: 'مربى فراولة 380 جم', price: 36, description: 'طبيعية بدون ألوان صناعية' },
+        { id: 3046, name: 'دقيق أبيض فاخر 1 كجم', price: 28, description: 'للمخبوزات والحلويات' },
+        { id: 3047, name: 'سكر أبيض ناعم 1 كجم', price: 34, description: 'عبوة 1 كجم' }
+      ],
+      305: [
+        { id: 3051, name: 'سمن نباتي 700 جم', price: 72, description: 'عبوة عائلية للطبخ والحلويات' },
+        { id: 3052, name: 'صلصة طماطم برطمان 360 جم', price: 26, description: 'صلصة مركزة طبيعية' },
+        { id: 3053, name: 'زيت ذرة نقي 1.6 لتر', price: 138, description: 'خفيف وصحي للطبخ' },
+        { id: 3054, name: 'مناديل مطبخ رول كبير (2 بكرة)', price: 44, description: 'قوة امتصاص عالية' },
+        { id: 3055, name: 'صابون سائل للأطباق 1 لتر', price: 32, description: 'برائحة الليمون المركز' },
+        { id: 3056, name: 'مياه معدنية كرتونة (12 زجاجة)', price: 78, description: 'توصيل حتى باب المنزل' },
+        { id: 3057, name: 'أرز مصري فاخر 2 كجم', price: 62, description: 'أرز أبيض منقى' }
+      ]
+    };
+
+    const QOUS_DRIVERS = [
+      { id: 'DRV-1', name: 'أحمد حسن', lat: 25.9145, lng: 32.7625, zone: 'قوص وكراتين وجراجوس' },
+      { id: 'DRV-2', name: 'محمود علي', lat: 25.9400, lng: 32.7760, zone: 'عباسة والكرالسة والعيايشة' },
+      { id: 'DRV-3', name: 'كابتن كريم', lat: 25.9010, lng: 32.7540, zone: 'شنهور وقرقوز والمفرجية' },
+      { id: 'DRV-4', name: 'مصطفى السيد', lat: 25.8820, lng: 32.7420, zone: 'حجازة قبلي وبحري وخزام' }
+    ];
+
+    let customerCoords = null;
+    let nearestDriverMatch = null;
+    let stores = [];
+    let currentCat = 'all';
+    let activeStore = null;
+    let menu = [];
+    let cart = {};
+    let orders = [];
+    let settlements = {};
+    let adminStatusFilter = 'all';
+    let realtimeSub = null;
+    let pendingNewItemImageDataUrl = '';
+    const STATUSES = ['قيد التأكيد', 'قيد التحضير', 'خرج للتوصيل', 'تم التسليم', 'ملغي'];
 
     try {
-      window.settlements = JSON.parse(localStorage.getItem(SETTLEMENTS_KEY) || '{}') || {};
-    } catch (_) {
-      window.settlements = {};
+      settlements = JSON.parse(localStorage.getItem(SETTLEMENTS_KEY) || '{}') || {};
+    } catch (e) {
+      settlements = {};
     }
 
     function saveSettlements() {
-      try {
-        localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(window.settlements));
-      } catch (_) {}
+      try { localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(settlements)); } catch (e) {}
     }
-    const API = '/api';
-    const ADMIN_PIN = '1357';
-    let adminUnlocked = false;
-    let lang = localStorage.getItem('qous_lang') || 'ar';
 
-    const LOCAL_ORDERS_KEY = 'qous_confirmed_orders';
+    function mergeMenuArrays(baseList = [], extraList = []) {
+      const map = new Map();
+      (baseList || []).forEach(it => map.set(Number(it.id), { ...it }));
+      (extraList || []).forEach(it => map.set(Number(it.id), { ...map.get(Number(it.id)), ...it }));
+      return Array.from(map.values());
+    }
+
+    function getLocalMenusMap() {
+      const base = JSON.parse(JSON.stringify(QOUS_DEFAULT_MENUS));
+      try {
+        const saved = JSON.parse(localStorage.getItem(LOCAL_MENUS_KEY) || 'null');
+        if (saved && typeof saved === 'object') {
+          Object.keys(saved).forEach(storeId => {
+            base[storeId] = mergeMenuArrays(base[storeId] || [], saved[storeId] || []);
+          });
+        }
+      } catch (e) {}
+      return base;
+    }
+
+    function saveLocalMenusMap(mapObj) {
+      try { localStorage.setItem(LOCAL_MENUS_KEY, JSON.stringify(mapObj)); } catch (e) {}
+    }
+
+    function saveLocalStoresList(list) {
+      try { localStorage.setItem(LOCAL_STORES_KEY, JSON.stringify(list)); } catch (e) {}
+    }
+
+    function mergeWithDefaultStores(existingList) {
+      const byId = new Map();
+      QOUS_DEFAULT_STORES.forEach(def => byId.set(Number(def.id), { ...def }));
+      (existingList || []).forEach(st => {
+        const idNum = Number(st.id);
+        if (byId.has(idNum)) {
+          byId.set(idNum, { ...byId.get(idNum), ...st });
+        } else {
+          byId.set(idNum, st);
+        }
+      });
+      return Array.from(byId.values());
+    }
+
+    function restoreFullDefaultCatalog() {
+      localStorage.removeItem(LOCAL_STORES_KEY);
+      localStorage.removeItem(LOCAL_MENUS_KEY);
+      stores = [...QOUS_DEFAULT_STORES];
+      saveLocalStoresList(stores);
+      saveLocalMenusMap(JSON.parse(JSON.stringify(QOUS_DEFAULT_MENUS)));
+      filterStores();
+      renderAdminCatalog();
+      if (activeStore) openStore(activeStore.id);
+      showToast('✅ تم استعادة جميع المطاعم والهايبر ماركت والصيدليات والمنيوهات');
+    }
+
+    function switchAdminTab(tab) {
+      const ordersSec = document.getElementById('adminOrdersSection');
+      const catalogSec = document.getElementById('adminCatalogSection');
+      const btnOrders = document.getElementById('tabOrdersBtn');
+      const btnCatalog = document.getElementById('tabCatalogBtn');
+      if (tab === 'catalog') {
+        ordersSec.style.display = 'none';
+        catalogSec.style.display = 'block';
+        btnOrders.classList.remove('active');
+        btnCatalog.classList.add('active');
+        renderAdminCatalog();
+      } else {
+        catalogSec.style.display = 'none';
+        ordersSec.style.display = 'block';
+        btnCatalog.classList.remove('active');
+        btnOrders.classList.add('active');
+      }
+    }
+
+    async function seedDefaultCatalogToSupabase() {
+      if (!sb) {
+        showToast('تعذر الاتصال بـ Supabase');
+        return;
+      }
+      showToast('جاري مزامنة المتاجر والمنيوهات...');
+      const storesPayload = stores.map(s => ({
+        id: Number(s.id),
+        name: s.name,
+        category: s.category || 'مطعم',
+        address: s.address || '',
+        delivery_fee: Number(s.delivery_fee ?? 10),
+        prep_mins: Number(s.prep_mins ?? 15),
+        lat: Number(s.lat ?? 25.9136),
+        lng: Number(s.lng ?? 32.7618),
+        is_open: s.is_open !== false
+      }));
+
+      const { error: stErr } = await sb.from('stores').upsert(storesPayload, { onConflict: 'id' });
+      if (stErr) {
+        showToast('تأكد من تشغيل كود SQL لإنشاء جدول stores أولاً');
+        return;
+      }
+
+      const menusMap = getLocalMenusMap();
+      const itemsPayload = [];
+      Object.entries(menusMap).forEach(([storeId, arr]) => {
+        (arr || []).forEach(it => {
+          itemsPayload.push({
+            id: Number(it.id),
+            store_id: Number(storeId),
+            name: it.name,
+            price: Number(it.price || 0),
+            description: it.description || '',
+            image_url: it.image_url || '',
+            is_available: it.is_available !== false
+          });
+        });
+      });
+
+      if (itemsPayload.length) {
+        const { error: mErr } = await sb.from('menu_items').upsert(itemsPayload, { onConflict: 'id' });
+        if (mErr) {
+          showToast('تم رفع المتاجر، تأكد من جدول menu_items');
+          return;
+        }
+      }
+      showToast('✅ تمت مزامنة جميع المتاجر والمنيوهات إلى Supabase بنجاح');
+      await loadStores();
+      renderAdminCatalog();
+    }
+
+    function renderAdminCatalog() {
+      const listEl = document.getElementById('adminStoresList');
+      const selEl = document.getElementById('adminMenuStoreSelect');
+      if (!listEl || !selEl) return;
+
+      const prevSelected = selEl.value;
+      selEl.innerHTML = stores.map(s => `<option value="${s.id}">${s.name} (${s.category || ''})</option>`).join('');
+      if (prevSelected && stores.some(s => String(s.id) === String(prevSelected))) {
+        selEl.value = prevSelected;
+      }
+
+      listEl.innerHTML = stores.map(s => {
+        const isOpen = s.is_open !== false;
+        const brand = getStoreBrandStyle(s);
+        return `
+          <div class="mini-row">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="width:34px;height:34px;border-radius:10px;background:${brand.color};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:17px;">${brand.logo}</span>
+              <div>
+                <strong>${s.name}</strong>
+                <div style="font-size:11px;color:var(--muted);">${s.category || ''} • توصيل ${s.delivery_fee ?? 10} ج.م • تحضير ${s.prep_mins ?? 15} د</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" class="proof-btn" style="color:${isOpen ? 'var(--ok)' : 'var(--err)'};" onclick="toggleStoreOpenStatus(${s.id}, ${!isOpen})">
+                ${isOpen ? '🟢 مفتوح' : '🔴 مغلق'}
+              </button>
+              <button type="button" class="proof-btn" style="color:var(--err);" onclick="adminDeleteStore(${s.id})">حذف</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      renderAdminMenuEditor();
+    }
+
+    async function adminAddStore() {
+      const name = document.getElementById('newStoreName').value.trim();
+      const category = document.getElementById('newStoreCat').value;
+      const address = document.getElementById('newStoreAddr').value.trim() || 'مركز قوص، قنا';
+      const delivery_fee = Number(document.getElementById('newStoreFee').value || 10);
+      const prep_mins = Number(document.getElementById('newStorePrep').value || 15);
+
+      if (!name) {
+        showToast('اكتب اسم المتجر أولاً');
+        return;
+      }
+
+      const newStore = {
+        id: Date.now(),
+        name,
+        category,
+        address,
+        delivery_fee,
+        prep_mins,
+        lat: 25.9136,
+        lng: 32.7618,
+        is_open: true
+      };
+
+      if (sb) {
+        await sb.from('stores').upsert(newStore, { onConflict: 'id' });
+      }
+      stores.push(newStore);
+      saveLocalStoresList(stores);
+      document.getElementById('newStoreName').value = '';
+      document.getElementById('newStoreAddr').value = '';
+      filterStores();
+      renderAdminCatalog();
+      showToast(`✅ تم إضافة "${name}"`);
+    }
+
+    async function toggleStoreOpenStatus(storeId, nextOpen) {
+      const st = stores.find(s => Number(s.id) === Number(storeId));
+      if (!st) return;
+      st.is_open = nextOpen;
+      if (sb) {
+        await sb.from('stores').update({ is_open: nextOpen }).eq('id', Number(storeId));
+      }
+      saveLocalStoresList(stores);
+      filterStores();
+      renderAdminCatalog();
+      showToast(nextOpen ? `🟢 تم فتح ${st.name}` : `🔴 تم إغلاق ${st.name} مؤقتاً`);
+    }
+
+    async function adminDeleteStore(storeId) {
+      if (sb) {
+        await sb.from('stores').delete().eq('id', Number(storeId));
+      }
+      stores = stores.filter(s => Number(s.id) !== Number(storeId));
+      saveLocalStoresList(stores);
+      filterStores();
+      renderAdminCatalog();
+      showToast('تم حذف المتجر');
+    }
+
+    function compressImageFileToDataUrl(file, maxWidth = 700, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const scale = img.width > maxWidth ? (maxWidth / img.width) : 1;
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleNewItemImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('اختر ملف صورة صالح');
+        return;
+      }
+      try {
+        pendingNewItemImageDataUrl = await compressImageFileToDataUrl(file);
+        const box = document.getElementById('newItemPreviewBox');
+        const img = document.getElementById('newItemPreviewImg');
+        if (img) img.src = pendingNewItemImageDataUrl;
+        if (box) box.style.display = 'flex';
+        showToast('تم إرفاق صورة الوجبة');
+      } catch (e) {
+        showToast('تعذر قراءة الصورة، جرّب صورة أخرى');
+      }
+    }
+
+    function clearNewItemImage() {
+      pendingNewItemImageDataUrl = '';
+      const fileInput = document.getElementById('newItemFile');
+      const box = document.getElementById('newItemPreviewBox');
+      const img = document.getElementById('newItemPreviewImg');
+      if (fileInput) fileInput.value = '';
+      if (img) img.src = '';
+      if (box) box.style.display = 'none';
+    }
+
+    document.addEventListener('paste', event => {
+      const catalogVisible = document.getElementById('adminCatalogSection')?.style.display !== 'none';
+      if (!catalogVisible) return;
+      const items = event.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            handleNewItemImageFile(file);
+            break;
+          }
+        }
+      }
+    });
+
+    async function uploadMenuItemImageIfPossible(itemId, dataUrl) {
+      if (!sb || !dataUrl) return dataUrl;
+      try {
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        const filePath = `menu-items/${itemId}-${Date.now()}.jpg`;
+        const { error } = await sb.storage
+          .from(STORAGE_BUCKET)
+          .upload(filePath, blob, { contentType: 'image/jpeg', upsert: true });
+        if (!error) {
+          const { data } = sb.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
+          if (data?.publicUrl) return data.publicUrl;
+        }
+      } catch (e) {}
+      return dataUrl;
+    }
+
+    async function renderAdminMenuEditor() {
+      const storeId = Number(document.getElementById('adminMenuStoreSelect')?.value || 0);
+      const listEl = document.getElementById('adminMenuItemsList');
+      if (!listEl || !storeId) return;
+
+      const localMap = getLocalMenusMap();
+      let items = localMap[storeId] || [];
+
+      if (sb) {
+        const { data, error } = await sb.from('menu_items').select('*').eq('store_id', storeId).order('id', { ascending: true });
+        if (!error && Array.isArray(data) && data.length) {
+          items = mergeMenuArrays(items, data);
+        }
+      }
+
+      listEl.innerHTML = items.length ? items.map(it => `
+        <div class="mini-row">
+          <div>
+            <strong>${it.name}</strong> — <span style="color:var(--accent);font-weight:900;">${it.price} ج.م</span>
+            <div style="font-size:11px;color:var(--muted);">${it.description || ''}</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input type="number" value="${it.price}" style="width:74px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);font-size:12px;font-weight:800;" onchange="adminUpdateItemPrice(${storeId}, ${it.id}, this.value)" />
+            <button type="button" class="proof-btn" style="color:var(--err);" onclick="adminDeleteMenuItem(${storeId}, ${it.id})">حذف</button>
+          </div>
+        </div>
+      `).join('') : `<p style="color:var(--muted);font-size:13px;">لا توجد أصناف مسجلة لهذا المتجر بعد.</p>`;
+    }
+
+    async function adminAddMenuItem() {
+      const storeId = Number(document.getElementById('adminMenuStoreSelect')?.value || 0);
+      const name = document.getElementById('newItemName').value.trim();
+      const price = Number(document.getElementById('newItemPrice').value || 0);
+      const description = document.getElementById('newItemDesc').value.trim();
+
+      if (!storeId || !name || price <= 0) {
+        showToast('أدخل اسم الوجبة وسعرها بشكل صحيح');
+        return;
+      }
+
+      const itemId = Date.now();
+      const finalImageUrl = pendingNewItemImageDataUrl
+        ? await uploadMenuItemImageIfPossible(itemId, pendingNewItemImageDataUrl)
+        : '';
+
+      const newItem = {
+        id: itemId,
+        store_id: storeId,
+        name,
+        price,
+        description,
+        image_url: finalImageUrl,
+        is_available: true
+      };
+
+      const map = getLocalMenusMap();
+      map[storeId] = mergeMenuArrays(map[storeId] || [], [newItem]);
+      saveLocalMenusMap(map);
+
+      let syncedToCloud = false;
+      if (sb) {
+        const { error } = await sb.from('menu_items').upsert(newItem, { onConflict: 'id' });
+        syncedToCloud = !error;
+      }
+
+      document.getElementById('newItemName').value = '';
+      document.getElementById('newItemPrice').value = '';
+      document.getElementById('newItemDesc').value = '';
+      clearNewItemImage();
+
+      if (activeStore && Number(activeStore.id) === storeId) {
+        menu = map[storeId];
+        renderMenu();
+      }
+      filterStores();
+      renderAdminMenuEditor();
+
+      showToast(
+        syncedToCloud
+          ? `✅ تم إضافة "${name}" مع صورته وحفظه في قاعدة البيانات`
+          : `✅ تم إضافة "${name}" محلياً (تحقق من جدول menu_items في Supabase للمزامنة السحابية)`
+      );
+    }
+
+    async function adminUpdateItemPrice(storeId, itemId, newPrice) {
+      const price = Number(newPrice);
+      if (price <= 0) return;
+      if (sb) {
+        await sb.from('menu_items').update({ price }).eq('id', Number(itemId));
+      }
+      const map = getLocalMenusMap();
+      map[storeId] = (map[storeId] || []).map(it => Number(it.id) === Number(itemId) ? { ...it, price } : it);
+      saveLocalMenusMap(map);
+      if (activeStore && Number(activeStore.id) === storeId) {
+        menu = map[storeId];
+        renderMenu();
+      }
+      showToast('تم تحديث السعر');
+    }
+
+    async function adminDeleteMenuItem(storeId, itemId) {
+      if (sb) {
+        await sb.from('menu_items').delete().eq('id', Number(itemId));
+      }
+      const map = getLocalMenusMap();
+      map[storeId] = (map[storeId] || []).filter(it => Number(it.id) !== Number(itemId));
+      saveLocalMenusMap(map);
+      if (activeStore && Number(activeStore.id) === storeId) {
+        menu = map[storeId];
+        renderMenu();
+      }
+      renderAdminMenuEditor();
+      showToast('تم حذف الصنف');
+    }
+
+    function initDriverSelector() {
+      const sel = document.getElementById('driverIdentitySelect');
+      if (!sel) return;
+      sel.innerHTML = `<option value="">-- اختر حساب المندوب --</option>` +
+        QOUS_DRIVERS.map(d => `<option value="${d.name}">${d.id} — ${d.name} (${d.zone})</option>`).join('');
+      if (activeDriverIdentity) {
+        sel.value = activeDriverIdentity;
+        const inp = document.getElementById('driverCustomCodeInput');
+        if (inp) inp.value = activeDriverIdentity;
+      }
+    }
+
+    function selectActiveDriver(rawVal) {
+      const val = (rawVal || '').trim();
+      const matched = QOUS_DRIVERS.find(d => d.id.toLowerCase() === val.toLowerCase() || d.name.toLowerCase() === val.toLowerCase());
+      activeDriverIdentity = matched ? matched.name : val;
+      try { localStorage.setItem('qous_active_driver', activeDriverIdentity); } catch (e) {}
+      const sel = document.getElementById('driverIdentitySelect');
+      const inp = document.getElementById('driverCustomCodeInput');
+      if (sel && matched) sel.value = matched.name;
+      if (inp) inp.value = activeDriverIdentity;
+      renderDriverPortal();
+    }
+
+    function renderDriverPortal() {
+      const listEl = document.getElementById('driverOrdersList');
+      const statsEl = document.getElementById('driverStatsGrid');
+      if (!listEl) return;
+
+      if (!activeDriverIdentity) {
+        if (statsEl) statsEl.style.display = 'none';
+        listEl.innerHTML = `
+          <div class="order-card" style="text-align:center;padding:28px;">
+            <div style="font-size:36px;margin-bottom:8px;">🏍️</div>
+            <h3 style="margin:0 0 6px;font-weight:900;">اختر اسمك أو أدخل كود المندوب</h3>
+            <p style="margin:0;color:var(--muted);font-size:13px;">ستظهر هنا جميع الطلبات المسندة إليك لتحديث حالتها ورفع صورة التسليم</p>
+          </div>
+        `;
+        return;
+      }
+
+      const q = activeDriverIdentity.toLowerCase();
+      const myOrders = orders.filter(o => {
+        const drv = (settlements[o.id]?.driver || o.driver_name || '').toLowerCase();
+        return drv && drv.includes(q);
+      });
+
+      const activeList = myOrders.filter(o => {
+        const st = o.status || 'قيد التأكيد';
+        return !st.includes('تسليم') && !st.includes('ملغي');
+      });
+      const doneList = myOrders.filter(o => (o.status || '').includes('تسليم'));
+      const dueCash = doneList.reduce((acc, o) => {
+        const isCash = (o.payment_method || 'cash') === 'cash';
+        const isSettled = Boolean(settlements[o.id]?.settled ?? o.settled);
+        return (isCash && !isSettled) ? acc + getOrderTotal(o) : acc;
+      }, 0);
+
+      if (statsEl) {
+        statsEl.style.display = 'grid';
+        document.getElementById('drvStatActive').textContent = activeList.length;
+        document.getElementById('drvStatDone').textContent = doneList.length;
+        document.getElementById('drvStatDue').textContent = `${dueCash} ج.م`;
+      }
+
+      if (!myOrders.length) {
+        listEl.innerHTML = `<p style="color:var(--muted);font-weight:800;">لا توجد طلبات مسندة للمندوب (${activeDriverIdentity}) حالياً.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = myOrders.map(o => {
+        const st = o.status || 'قيد التأكيد';
+        const isDelivered = st.includes('تسليم');
+        const isCancelled = st.includes('ملغي');
+        const method = o.payment_method || 'cash';
+        const verified = Boolean(settlements[o.id]?.paymentVerified ?? o.payment_verified);
+        const photoUrl = settlements[o.id]?.deliveryPhotoUrl || o.delivery_photo_url || o.delivery_photo || '';
+        const capturedAt = settlements[o.id]?.capturedAt || o.proof_captured_at || '';
+
+        const paymentNote = method === 'cash'
+          ? `💵 تحصيل كاش من العميل: <strong>${getOrderTotal(o)} ج.م</strong>`
+          : (verified
+              ? `✅ مدفوع إلكترونياً ومؤكد من الإدارة (لا تحصّل كاش)`
+              : `⏳ تحويل إلكتروني بانتظار تأكيد الإدارة قبل التسليم`);
+
+        return `
+          <div class="order-card">
+            <div class="order-top">
+              <div>
+                <div style="font-size:16px;font-weight:900;">طلب #${o.id} — ${o.store_name || ''}</div>
+                <div style="font-size:12px;color:var(--muted);font-weight:700;">${o.estimated_eta ? `🏍️ ${o.estimated_eta}` : ''}</div>
+              </div>
+              <span class="badge ${statusClass(st)}">${st}</span>
+            </div>
+
+            <div class="order-details">
+              <div class="detail-box"><span>العميل</span><strong>${o.customer_name || '-'}</strong></div>
+              <div class="detail-box"><span>العنوان في قوص</span><strong>${o.address || '-'}</strong></div>
+              <div class="detail-box"><span>الأصناف</span><strong>${formatOrderItems(o)}</strong></div>
+            </div>
+
+            <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:9px 12px;font-size:13px;margin-bottom:12px;">
+              ${paymentNote}
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                ${o.phone ? `<a class="drv-call-btn" href="tel:${o.phone}">📞 اتصال بالعميل (${o.phone})</a>` : ''}
+                <label class="proof-btn" style="display:inline-flex;align-items:center;gap:5px;">
+                  📷 تصوير إثبات التسليم
+                  <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleDeliveryPhotoCapture('${o.id}', this.files && this.files[0])" />
+                </label>
+                ${photoUrl ? `<button type="button" class="proof-btn" onclick="openDeliveryProof('${photoUrl}', '${o.id}', '${capturedAt}')">عرض الصورة</button>` : ''}
+              </div>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                ${!isDelivered && !isCancelled && !st.includes('توصيل') ? `
+                  <button type="button" class="drv-action-btn" onclick="driverUpdateStatus('${o.id}', 'خرج للتوصيل')">🏍️ استلمت الطلب وخرجت للتوصيل</button>
+                ` : ''}
+                ${!isDelivered && !isCancelled ? `
+                  <button type="button" class="drv-action-btn done" onclick="driverUpdateStatus('${o.id}', 'تم التسليم')">✅ تأكيد تسليم الطلب</button>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function driverUpdateStatus(orderId, newStatus) {
+      await changeOrderStatus(orderId, newStatus);
+      renderDriverPortal();
+    }
+
+    function setPinVisibility(visible) {
+      const inp = document.getElementById('adminPinInput');
+      const btn = document.getElementById('togglePinBtn');
+      if (inp) inp.type = visible ? 'text' : 'password';
+      if (btn) btn.textContent = visible ? '🙈' : '👁️';
+    }
+
+    function toggleAdminPinVisibility() {
+      const inp = document.getElementById('adminPinInput');
+      if (!inp) return;
+      setPinVisibility(inp.type === 'password');
+      inp.focus();
+    }
+
+    function normalizeOrderRow(row) {
+      return {
+        ...row,
+        payment_method: row.payment_method || 'cash',
+        payment_reference: row.payment_reference || '',
+        payment_verified: Boolean(row.payment_verified),
+        delivery_photo_url: row.delivery_photo_url || row.delivery_photo || row.photo_url || ''
+      };
+    }
+
+    async function sbUpsertOrder(orderObj) {
+      if (!sb) return false;
+      const payload = {
+        id: String(orderObj.id),
+        customer_name: orderObj.customer_name || '',
+        phone: orderObj.phone || '',
+        address: orderObj.address || '',
+        store_id: orderObj.store_id ?? null,
+        store_name: orderObj.store_name || '',
+        items: Array.isArray(orderObj.items) ? orderObj.items : [],
+        total_amount: Number(orderObj.total_amount || 0),
+        status: orderObj.status || 'قيد التأكيد',
+        driver_name: orderObj.driver_name || '',
+        settled: Boolean(orderObj.settled),
+        estimated_eta: orderObj.estimated_eta || '',
+        payment_method: orderObj.payment_method || 'cash',
+        payment_reference: orderObj.payment_reference || '',
+        payment_verified: Boolean(orderObj.payment_verified),
+        delivery_photo_url: orderObj.delivery_photo_url || orderObj.delivery_photo || '',
+        proof_captured_at: orderObj.proof_captured_at || ''
+      };
+      const { error } = await sb.from('orders').upsert(payload, { onConflict: 'id' });
+      return !error;
+    }
+
+    async function uploadProofToCloud(orderId, file) {
+      if (!sb || !file) return null;
+      const ext = (file.name && file.name.split('.').pop()) ? file.name.split('.').pop().toLowerCase() : 'jpg';
+      const safeExt = ['jpg', 'jpeg', 'png', 'webp'].includes(ext) ? ext : 'jpg';
+      const filePath = `orders/${orderId}-${Date.now()}.${safeExt}`;
+
+      const { error: upErr } = await sb.storage
+        .from(STORAGE_BUCKET)
+        .upload(filePath, file, { cacheControl: '3600', upsert: true });
+
+      if (upErr) return null;
+      const { data } = sb.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
+      return data?.publicUrl || null;
+    }
+
+    function subscribeOrdersRealtime() {
+      if (!sb || realtimeSub) return;
+      realtimeSub = sb
+        .channel('qous-orders-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, payload => {
+          const row = payload.new || payload.old;
+          if (!row) return;
+          if (payload.eventType === 'DELETE') {
+            orders = orders.filter(o => String(o.id) !== String(row.id));
+          } else {
+            const norm = normalizeOrderRow(row);
+            const idx = orders.findIndex(o => String(o.id) === String(norm.id));
+            if (idx >= 0) {
+              orders[idx] = { ...orders[idx], ...norm };
+            } else {
+              orders.unshift(norm);
+              if (adminUnlocked) {
+                playNewOrderBell();
+                showToast(`🔔 طلب جديد وصل! #${norm.id} - ${norm.customer_name || ''}`);
+              }
+            }
+          }
+          persistOrdersLocal();
+          updateConfirmedOrdersBadge();
+          if (document.getElementById('adminView').style.display !== 'none') {
+            updateAdminStats();
+            renderAdminOrders();
+          }
+          if (document.getElementById('driverView').style.display !== 'none') {
+            renderDriverPortal();
+          }
+        })
+        .subscribe();
+    }
+
+    function openTrackModal() {
+      const savedPhone = document.getElementById('cPhone')?.value || localStorage.getItem('qous_last_phone') || '';
+      const inp = document.getElementById('trackPhoneInput');
+      if (inp && savedPhone) inp.value = savedPhone;
+      document.getElementById('trackModal').classList.add('open');
+      if (inp?.value) lookupOrdersByPhone();
+    }
+
+    async function lookupOrdersByPhone() {
+      const phone = (document.getElementById('trackPhoneInput')?.value || '').trim();
+      const box = document.getElementById('trackResultsBox');
+      if (!phone) {
+        box.innerHTML = `<p style="color:var(--err);font-size:13px;font-weight:800;">اكتب رقم الموبايل أولاً</p>`;
+        return;
+      }
+      box.innerHTML = `<p style="color:var(--muted);font-size:13px;">جاري البحث عن طلباتك...</p>`;
+      let found = [];
+
+      if (sb) {
+        const { data } = await sb
+          .from('orders')
+          .select('*')
+          .ilike('phone', `%${phone}%`)
+          .order('created_at', { ascending: false })
+          .limit(10);
+        if (Array.isArray(data)) found = data.map(normalizeOrderRow);
+      }
+
+      if (!found.length) {
+        found = orders.filter(o => (o.phone || '').includes(phone));
+      }
+
+      if (!found.length) {
+        box.innerHTML = `<p style="color:var(--muted);font-size:13px;">لا توجد طلبات مسجلة بهذا الرقم حالياً.</p>`;
+        return;
+      }
+
+      box.innerHTML = found.map(o => {
+        const st = o.status || 'قيد التأكيد';
+        return `
+          <div style="border:1px solid var(--line);border-radius:12px;padding:12px;background:#fafaf9;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+              <strong>طلب #${o.id} — ${o.store_name || ''}</strong>
+              <span class="badge ${statusClass(st)}">${st}</span>
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">الأصناف: ${formatOrderItems(o)}</div>
+            <div style="font-size:12px;font-weight:800;">الإجمالي: ${getOrderTotal(o)} جنيه ${o.driver_name ? `• المندوب: ${o.driver_name}` : ''}</div>
+            ${o.estimated_eta ? `<div style="font-size:11px;color:var(--ok);font-weight:800;margin-top:3px;">🏍️ ${o.estimated_eta}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function calculateDynamicDeliveryFee(store, roadKm) {
+      const baseFee = Number(store?.delivery_fee ?? 10);
+      const km = Number(roadKm) || 1;
+      if (km <= 2.5) return baseFee;
+      const extraKm = Math.ceil(km - 2.5);
+      return baseFee + (extraKm * 3);
+    }
+
+    function estimateMotorcycleDelivery(store, areaName = null) {
+      const selectedArea = areaName || document.getElementById('cArea')?.value || document.getElementById('quickAreaSelect')?.value || 'مدينة قوص - وسط البلد';
+      const dest = customerCoords || AREA_COORDS[selectedArea] || AREA_COORDS['مدينة قوص - وسط البلد'];
+      const storeLat = Number(store?.lat) || 25.9136;
+      const storeLng = Number(store?.lng) || 32.7618;
+
+      const straightKm = haversineKm(storeLat, storeLng, dest.lat, dest.lng);
+      const roadKm = Math.max(0.8, straightKm * 1.25);
+      const motoSpeedKmh = 35;
+      const rideMinutes = Math.round((roadKm / motoSpeedKmh) * 60);
+
+      const cat = store?.category || '';
+      const defaultPrep = cat.includes('صيدل') ? 6 : (cat.includes('بقال') ? 8 : 15);
+      const prepMinutes = Number(store?.prep_mins) || defaultPrep;
+
+      const minTotal = Math.max(12, prepMinutes + rideMinutes);
+      const maxTotal = minTotal + 7;
+      const dynamicFee = calculateDynamicDeliveryFee(store, roadKm);
+
+      return {
+        area: selectedArea,
+        roadKm: roadKm.toFixed(1),
+        prepMinutes,
+        rideMinutes,
+        minTotal,
+        maxTotal,
+        dynamicFee
+      };
+    }
+
+    function syncAreaSelection(areaValue) {
+      const topSel = document.getElementById('quickAreaSelect');
+      const modalSel = document.getElementById('cArea');
+      if (topSel && topSel.value !== areaValue) topSel.value = areaValue;
+      if (modalSel && modalSel.value !== areaValue) modalSel.value = areaValue;
+
+      filterStores();
+      if (activeStore) {
+        const eta = estimateMotorcycleDelivery(activeStore, areaValue);
+        document.getElementById('menuFee').textContent = lang === 'ar'
+          ? `رسوم التوصيل إلى (${eta.area}): ${eta.dynamicFee} جنيه • 🏍️ الوصول: ${eta.minTotal}–${eta.maxTotal} دقيقة (${eta.roadKm} كم)`
+          : `Delivery to (${eta.area}): ${eta.dynamicFee} EGP • 🏍️ ETA: ${eta.minTotal}–${eta.maxTotal} mins (${eta.roadKm} km)`;
+      }
+      recalculateNearestDriver();
+      updateOrderEtaBox();
+      if (document.getElementById('cartModal').classList.contains('open')) renderCartList();
+      syncCart();
+    }
+
+    function updateOrderEtaBox() {
+      const etaBox = document.getElementById('orderEtaBox');
+      if (!etaBox || !activeStore) return;
+      const eta = estimateMotorcycleDelivery(activeStore);
+      if (lang === 'ar') {
+        etaBox.innerHTML = `
+          <div style="font-weight:900;margin-bottom:3px;">🏍️ الوصول التقديري: ${eta.minTotal} – ${eta.maxTotal} دقيقة • تكلفة التوصيل: ${eta.dynamicFee} جنيه</div>
+          <div>
+            من <strong>${activeStore.name}</strong> إلى <strong>${eta.area}</strong> (المسافة: <strong>${eta.roadKm} كم</strong>) —
+            تجهيز: <strong>${eta.prepMinutes} د</strong> + طريق الموتوسيكل: <strong>${eta.rideMinutes} د</strong>
+          </div>
+        `;
+      } else {
+        etaBox.innerHTML = `
+          <div style="font-weight:900;margin-bottom:3px;">🏍️ Estimated ETA: ${eta.minTotal} – ${eta.maxTotal} mins • Fee: ${eta.dynamicFee} EGP</div>
+          <div>
+            From <strong>${activeStore.name}</strong> to <strong>${eta.area}</strong> (~<strong>${eta.roadKm} km</strong>) —
+            Prep: <strong>${eta.prepMinutes}m</strong> + Ride: <strong>${eta.rideMinutes}m</strong>
+          </div>
+        `;
+      }
+    }
+
+    function recalculateNearestDriver() {
+      const infoEl = document.getElementById('nearestDriverInfo');
+      if (!infoEl) return;
+
+      const area = document.getElementById('cArea')?.value || 'مدينة قوص - وسط البلد';
+      const origin = customerCoords || AREA_COORDS[area] || AREA_COORDS['مدينة قوص - وسط البلد'];
+
+      const ranked = QOUS_DRIVERS.map(d => ({
+        ...d,
+        distanceKm: haversineKm(origin.lat, origin.lng, d.lat, d.lng)
+      })).sort((a, b) => a.distanceKm - b.distanceKm);
+
+      nearestDriverMatch = ranked[0] || null;
+      if (!nearestDriverMatch) return;
+
+      const distText = nearestDriverMatch.distanceKm.toFixed(2);
+      const sourceText = customerCoords ? 'موقعك الفعلي GPS' : area;
+      infoEl.innerHTML = `
+        أقرب مندوب: <strong>${nearestDriverMatch.name}</strong> (${nearestDriverMatch.zone}) — يبعد حوالي <strong>${distText} كم</strong> عن (${sourceText})
+      `;
+    }
+
+    function detectCustomerGPS() {
+      const infoEl = document.getElementById('nearestDriverInfo');
+      if (!navigator.geolocation) {
+        recalculateNearestDriver();
+        updateOrderEtaBox();
+        showToast('المتصفح لا يدعم GPS، تم الاعتماد على القرية المختارة');
+        return;
+      }
+
+      if (infoEl) infoEl.textContent = 'جاري تحديد موقعك الجغرافي GPS...';
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          customerCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          recalculateNearestDriver();
+          updateOrderEtaBox();
+          filterStores();
+          if (document.getElementById('cartModal').classList.contains('open')) renderCartList();
+          syncCart();
+          showToast('تم تحديد موقعك وتحديث تكلفة ووقت الوصول وأقرب مندوب');
+        },
+        () => {
+          recalculateNearestDriver();
+          updateOrderEtaBox();
+          showToast('تعذر الوصول للـ GPS، تم حساب الوقت والتكلفة حسب القرية');
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
 
     function loadSavedOrders() {
       try {
@@ -444,7 +2314,7 @@
         if (Array.isArray(saved) && saved.length) {
           const existingIds = new Set(orders.map(o => String(o.id)));
           saved.forEach(o => {
-            if (!existingIds.has(String(o.id))) orders.unshift(o);
+            if (!existingIds.has(String(o.id))) orders.unshift(normalizeOrderRow(o));
           });
         }
       } catch (e) {}
@@ -452,39 +2322,39 @@
     }
 
     function persistOrdersLocal() {
-      try {
-        localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(orders));
-      } catch (e) {}
+      try { localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(orders)); } catch (e) {}
     }
 
     function recordConfirmedOrder(orderData) {
-      const normalized = {
+      const normalized = normalizeOrderRow({
         id: orderData.id || ('ORD-' + Date.now()),
         status: orderData.status || 'قيد التأكيد',
         created_at: orderData.created_at || new Date().toISOString(),
         ...orderData
-      };
+      });
       const idx = orders.findIndex(o => String(o.id) === String(normalized.id));
       if (idx >= 0) orders[idx] = { ...orders[idx], ...normalized };
       else orders.unshift(normalized);
 
+      if (normalized.driver_name) {
+        settlements[normalized.id] = { ...(settlements[normalized.id] || {}), driver: normalized.driver_name };
+        saveSettlements();
+      }
+
       persistOrdersLocal();
+      sbUpsertOrder(normalized);
       updateConfirmedOrdersBadge();
       if (typeof updateAdminStats === 'function') updateAdminStats();
       if (typeof renderAdminOrders === 'function') renderAdminOrders();
+      if (typeof renderDriverPortal === 'function') renderDriverPortal();
     }
 
     function renderConfirmedOrdersInCart() {
       const container = document.getElementById('cartConfirmedOrders');
       if (!container) return;
-
       const tr = t();
       const activeOrders = orders.filter(o => !(o.status || '').includes('ملغي')).slice(0, 5);
-
-      if (!activeOrders.length) {
-        container.innerHTML = '';
-        return;
-      }
+      if (!activeOrders.length) { container.innerHTML = ''; return; }
 
       container.innerHTML = `
         <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);">
@@ -495,17 +2365,16 @@
             ${activeOrders.map(o => {
               const st = o.status || 'قيد التأكيد';
               const stLabel = tr.statuses?.[st] || st;
-              const drv = window.settlements[o.id]?.driver || o.driver_name || '';
+              const drv = settlements[o.id]?.driver || o.driver_name || '';
               return `
                 <div style="padding:10px;border-radius:10px;border:1px solid var(--line);background:#fafafa;font-size:12px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                     <strong>#${o.id} — ${getOrderTotal(o)} ${tr.currency}</strong>
                     <span class="badge ${statusClass(st)}">${stLabel}</span>
                   </div>
-                  <div style="color:var(--muted);margin-top:4px;">
-                    ${lang === 'ar' ? 'الأصناف:' : 'Items:'} ${formatOrderItems(o)}
-                  </div>
-                  ${drv ? `<div style="margin-top:4px;font-weight:800;">${lang === 'ar' ? 'المندوب:' : 'Driver:'} ${drv}</div>` : ''}
+                  <div style="color:var(--muted);margin-top:4px;">${lang === 'ar' ? 'الأصناف:' : 'Items:'} ${formatOrderItems(o)}</div>
+                  ${o.estimated_eta ? `<div style="margin-top:3px;color:var(--ok);font-weight:800;">🏍️ ${o.estimated_eta}</div>` : ''}
+                  ${drv ? `<div style="margin-top:3px;font-weight:800;">${lang === 'ar' ? 'المندوب:' : 'Driver:'} ${drv}</div>` : ''}
                 </div>
               `;
             }).join('')}
@@ -513,49 +2382,38 @@
         </div>
       `;
     }
-    let stores = [];
-    let currentCat = 'all';
-    let activeStore = null;
-    let menu = [];
-    let cart = {};
-
-    let orders = [];
-    let adminStatusFilter = 'all';
-    const STATUSES = ['قيد التأكيد', 'قيد التحضير', 'خرج للتوصيل', 'تم التسليم', 'ملغي'];
 
     function updateConfirmedOrdersBadge(ordersList = orders) {
       const badge = document.getElementById('confirmedOrdersCount');
       if (!badge) return;
-
       const confirmedCount = Array.isArray(ordersList)
         ? ordersList.filter(o => !(o.status || '').includes('ملغي')).length
         : 0;
-
-      badge.textContent = lang === 'ar'
-        ? `${confirmedCount} طلب مؤكد`
-        : `${confirmedCount} order(s)`;
+      badge.textContent = lang === 'ar' ? `${confirmedCount} طلب مؤكد` : `${confirmedCount} order(s)`;
       badge.style.display = confirmedCount > 0 ? 'inline-flex' : 'none';
     }
+
     const I18N = {
       ar: {
         brand: 'قوص <span>طلبات</span>',
         langBtn: 'English',
         clientView: 'واجهة العميل',
+        driverView: '🏍️ واجهة المندوب',
         adminView: 'لوحة الإدارة',
         cart: 'السلة',
-        heroTitle: 'أكل وصيدليات مركز قوص',
-        heroSub: 'اختر المكان وأضف الأصناف أو الأدوية ومنتجات الصيدلية مباشرة',
-        searchStore: 'ابحث عن مطعم أو صيدلية...',
-        cats: { all: 'الكل', 'مطعم': 'مطاعم', 'مشويات': 'مشويات', 'بيتزا': 'بيتزا', 'صيدلية': 'صيدليات وأدوية', 'بقالة': 'بقالة' },
-        storesTitle: 'المتاجر والصيدليات',
+        heroTitle: 'أكل وصيدليات وبقالة مركز قوص',
+        heroSub: 'اختر قريتك والمكان لمعرفة وقت الوصول ورسوم التوصيل بدقة',
+        searchStore: 'ابحث عن مطعم أو صيدلية أو بقالة...',
+        cats: { all: 'الكل', 'مطعم': 'مطاعم', 'كافيه': 'كافيهات', 'صيدلية': 'صيدليات وأدوية', 'بقالة': 'بقالة وسوبر ماركت' },
+        storesTitle: 'المتاجر والصيدليات في قوص',
         loading: 'جاري التحميل...',
-        storeCount: n => `${n} متجر`,
+        storeCount: n => `${n} متجر وصيدلية`,
         noStores: 'لا توجد متاجر مطابقة.',
-        deliveryInfo: fee => `توصيل ${fee} جنيه • 25–35 دقيقة`,
+        deliveryInfo: fee => `توصيل ${fee} جنيه`,
         menuOf: name => `قائمة ${name}`,
         menuFee: fee => `رسوم التوصيل: ${fee} جنيه`,
         noItems: 'لا توجد أصناف مضافة لهذا المكان بعد.',
-        foodDesc: 'تحضير طازج وتوصيل سريع في قوص',
+        foodDesc: 'تحضير طازج وتوصيل سريع بالموتوسيكل في قوص',
         pharmaDesc: 'منتج متوفر للتوصيل من الصيدلية في قوص',
         currency: 'ج.م',
         currencyLong: 'جنيه',
@@ -570,22 +2428,22 @@
         emptyCart: 'السلة فارغة.',
         nameLbl: 'الاسم', namePh: 'الاسم بالكامل',
         phoneLbl: 'رقم الموبايل',
-        areaLbl: 'المنطقة في قوص',
+        areaLbl: 'القرية / المنطقة في قوص',
         addrLbl: 'تفاصيل العنوان', addrPh: 'الشارع أو علامة مميزة',
-        sumItems: 'الأصناف:', sumFee: 'التوصيل:', sumTotal: 'الإجمالي:',
+        sumItems: 'الأصناف:', sumFee: 'التوصيل (حسب المسافة):', sumTotal: 'الإجمالي:',
         confirmOrder: 'تأكيد الطلب', sending: 'جاري الإرسال...',
         orderOk: 'تم تسجيل طلبك بنجاح.',
         errEmpty: 'أضف صنفاً واحداً على الأقل.',
         errFields: 'أدخل الاسم ورقم الموبايل.',
-        errConn: 'تعذر الاتصال بالسيرفر.',
-        adminTitle: 'لوحة متابعة الطلبات والمندوبين',
-        adminSub: 'متابعة الطلبات الواردة وتحديث حالاتها وتحصيل الكاش في قوص',
-        adminSearch: 'بحث بالاسم أو الموبايل...',
-        refresh: 'تحديث الطلبات',
+        errConn: 'تعذر الاتصال بالسيرفر، تم حفظ الطلب محلياً.',
+        adminTitle: 'لوحة متابعة الطلبات والمتاجر',
+        adminSub: 'إدارة الطلبات الواردة، التحويلات، المتاجر، والمنيوهات في قوص',
+        refresh: 'تحديث البيانات',
         statAll: 'إجمالي الطلبات',
         statActive: 'قيد التنفيذ والتوصيل',
         statDone: 'تم التسليم',
         statCash: 'المبالغ المحصّلة',
+        statPendingCash: 'معلّق للتصفية',
         statuses: { all: 'الكل', 'قيد التأكيد': 'قيد التأكيد', 'قيد التحضير': 'قيد التحضير', 'خرج للتوصيل': 'خرج للتوصيل', 'تم التسليم': 'تم التسليم', 'ملغي': 'ملغي' },
         noOrders: 'لا توجد طلبات مطابقة.',
         orderNum: id => `طلب #${id}`,
@@ -594,31 +2452,32 @@
         custItems: 'الأصناف',
         totalLbl: 'الإجمالي:',
         changeSt: 'تغيير الحالة:',
-        pinTitle: 'دخول لوحة الإدارة',
-        pinSub: 'أدخل الرمز السري لمتابعة الطلبات في قوص',
-        pinBtn: 'دخول',
-        pinErr: 'الرمز السري غير صحيح، حاول مرة أخرى',
+        pinTitle: 'دخول لوحة الإدارة الآمن',
+        pinSub: 'سجّل الدخول بحساب مدير قوص طلبات',
+        pinBtn: 'دخول آمن',
+        pinErr: 'البريد الإلكتروني أو كلمة المرور غير صحيحة',
         stUpdated: (id, st) => `تم تحديث الطلب #${id} إلى "${st}"`
       },
       en: {
         brand: 'Qous <span>Talabat</span>',
         langBtn: 'العربية',
         clientView: 'Customer App',
+        driverView: '🏍️ Driver Portal',
         adminView: 'Admin Panel',
         cart: 'Cart',
-        heroTitle: 'Food & Pharmacies in Qous',
-        heroSub: 'Choose a store and order meals or pharmacy products directly',
-        searchStore: 'Search restaurants or pharmacies...',
-        cats: { all: 'All', 'مطعم': 'Restaurants', 'مشويات': 'Grills', 'بيتزا': 'Pizza', 'صيدلية': 'Pharmacies', 'بقالة': 'Grocery' },
-        storesTitle: 'Stores & Pharmacies',
+        heroTitle: 'Food, Pharmacies & Grocery in Qous',
+        heroSub: 'Select your village & store for accurate motorcycle ETA and delivery fee',
+        searchStore: 'Search restaurants, pharmacies, or groceries...',
+        cats: { all: 'All', 'مطعم': 'Restaurants', 'كافيه': 'Cafes', 'صيدلية': 'Pharmacies', 'بقالة': 'Grocery' },
+        storesTitle: 'Stores & Pharmacies in Qous',
         loading: 'Loading...',
         storeCount: n => `${n} stores`,
         noStores: 'No matching stores found.',
-        deliveryInfo: fee => `Delivery ${fee} EGP • 25–35 mins`,
+        deliveryInfo: fee => `Delivery ${fee} EGP`,
         menuOf: name => `${name} Menu`,
         menuFee: fee => `Delivery fee: ${fee} EGP`,
         noItems: 'No items added for this store yet.',
-        foodDesc: 'Freshly prepared with fast delivery in Qous',
+        foodDesc: 'Freshly prepared with fast motorcycle delivery in Qous',
         pharmaDesc: 'Available for pharmacy delivery in Qous',
         currency: 'EGP',
         currencyLong: 'EGP',
@@ -633,22 +2492,22 @@
         emptyCart: 'Your cart is empty.',
         nameLbl: 'Full Name', namePh: 'Enter your name',
         phoneLbl: 'Phone Number',
-        areaLbl: 'Area in Qous',
+        areaLbl: 'Village / Area in Qous',
         addrLbl: 'Address Details', addrPh: 'Street or nearby landmark',
-        sumItems: 'Subtotal:', sumFee: 'Delivery:', sumTotal: 'Total:',
+        sumItems: 'Subtotal:', sumFee: 'Delivery (by distance):', sumTotal: 'Total:',
         confirmOrder: 'Place Order', sending: 'Sending...',
         orderOk: 'Your order has been placed successfully.',
         errEmpty: 'Please add at least one item.',
         errFields: 'Please enter your name and phone number.',
-        errConn: 'Unable to connect to server.',
-        adminTitle: 'Orders & Delivery Dashboard',
-        adminSub: 'Track incoming orders, update statuses, and manage cash collection in Qous',
-        adminSearch: 'Search by name or phone...',
-        refresh: 'Refresh Orders',
+        errConn: 'Server offline — order saved locally.',
+        adminTitle: 'Orders & Stores Dashboard',
+        adminSub: 'Manage orders, e-transfers, stores, and menus in Qous',
+        refresh: 'Refresh Data',
         statAll: 'Total Orders',
         statActive: 'In Progress',
         statDone: 'Delivered',
         statCash: 'Collected Cash',
+        statPendingCash: 'Pending Settlement',
         statuses: { all: 'All', 'قيد التأكيد': 'Pending', 'قيد التحضير': 'Preparing', 'خرج للتوصيل': 'Out for Delivery', 'تم التسليم': 'Delivered', 'ملغي': 'Cancelled' },
         noOrders: 'No matching orders.',
         orderNum: id => `Order #${id}`,
@@ -658,21 +2517,11 @@
         totalLbl: 'Total:',
         changeSt: 'Status:',
         pinTitle: 'Admin Panel Login',
-        pinSub: 'Enter PIN to manage Qous orders',
-        pinBtn: 'Login',
-        pinErr: 'Incorrect PIN, please try again',
+        pinSub: 'Sign in with your Qous Talabat admin account',
+        pinBtn: 'Sign In',
+        pinErr: 'Invalid email or password',
         stUpdated: (id, st) => `Order #${id} updated to "${st}"`
       }
-    };
-
-    const PHOTOS = {
-      burger: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop',
-      shawarma: 'https://images.unsplash.com/photo-1529006557810-274b9b2fc783?w=600&auto=format&fit=crop',
-      pizza: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&auto=format&fit=crop',
-      grill: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=600&auto=format&fit=crop',
-      meals: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=600&auto=format&fit=crop',
-      pharma: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&auto=format&fit=crop',
-      care: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=600&auto=format&fit=crop'
     };
 
     function settleFilteredDriver() {
@@ -681,31 +2530,29 @@
         showToast(lang === 'ar' ? 'اكتب اسم المندوب أولاً في خانة الفلترة' : 'Enter a driver name in the filter first');
         return;
       }
-
       let count = 0;
       orders.forEach(o => {
         const isDelivered = (o.status || '').includes('تسليم');
-        const meta = window.settlements[o.id] || {};
+        const meta = settlements[o.id] || {};
         const drvName = (meta.driver || o.driver_name || '').toLowerCase();
         if (isDelivered && drvName.includes(drvQ) && !meta.settled) {
-          window.settlements[o.id] = {
-            driver: meta.driver || o.driver_name || '',
-            settled: true
-          };
+          settlements[o.id] = { ...meta, driver: meta.driver || o.driver_name || '', settled: true };
+          o.settled = true;
+          sbUpsertOrder(o);
           count++;
         }
       });
-
       if (!count) {
         showToast(lang === 'ar' ? 'لا توجد طلبات مسلمة غير مصفّاة لهذا المندوب' : 'No unsettled delivered orders for this driver');
         return;
       }
-
+      persistOrdersLocal();
       saveSettlements();
       updateAdminStats();
       renderAdminOrders();
       showToast(lang === 'ar' ? `تمت تصفية ${count} طلب للمندوب` : `Settled ${count} order(s) for driver`);
     }
+
     function t() { return I18N[lang]; }
 
     function toggleLang() {
@@ -722,6 +2569,7 @@
       document.getElementById('brandTitle').innerHTML = tr.brand;
       document.getElementById('langToggleBtn').textContent = tr.langBtn;
       document.getElementById('btnClientView').textContent = tr.clientView;
+      document.getElementById('btnDriverView').textContent = tr.driverView;
       document.getElementById('btnAdminView').textContent = tr.adminView;
       document.getElementById('cartLabel').textContent = tr.cart;
 
@@ -736,12 +2584,12 @@
 
       document.getElementById('adminHeroTitle').textContent = tr.adminTitle;
       document.getElementById('adminHeroSub').textContent = tr.adminSub;
-      document.getElementById('adminSearch').placeholder = tr.adminSearch;
       document.getElementById('refreshOrdersBtn').textContent = tr.refresh;
       document.getElementById('lblStatAll').textContent = tr.statAll;
       document.getElementById('lblStatActive').textContent = tr.statActive;
       document.getElementById('lblStatDone').textContent = tr.statDone;
       document.getElementById('lblStatCash').textContent = tr.statCash;
+      document.getElementById('lblStatPendingCash').textContent = tr.statPendingCash;
 
       document.querySelectorAll('#adminStatusTabs .cat-pill').forEach(btn => {
         btn.textContent = tr.statuses[btn.dataset.st] || btn.dataset.st;
@@ -765,14 +2613,15 @@
 
       if (stores.length) filterStores();
       if (activeStore) {
-        document.getElementById('menuTitle').textContent = tr.menuOf(activeStore.name);
-        document.getElementById('menuFee').textContent = tr.menuFee(activeStore.delivery_fee ?? 10);
+        syncAreaSelection(document.getElementById('quickAreaSelect')?.value || 'مدينة قوص - وسط البلد');
         renderMenu();
       }
       syncCart();
+      updateConfirmedOrdersBadge();
       if (orders.length) {
         updateAdminStats();
         renderAdminOrders();
+        renderDriverPortal();
       }
     }
 
@@ -780,87 +2629,150 @@
       const el = document.getElementById('toast');
       el.textContent = text;
       el.style.display = 'block';
-      setTimeout(() => { el.style.display = 'none'; }, 2200);
+      setTimeout(() => { el.style.display = 'none'; }, 2800);
     }
 
-    function switchView(view) {
+    async function switchView(view) {
+      document.getElementById('btnClientView').classList.remove('active');
+      document.getElementById('btnDriverView').classList.remove('active');
+      document.getElementById('btnAdminView').classList.remove('active');
+
       if (view === 'admin') {
+        if (sb && !adminUnlocked) {
+          const { data } = await sb.auth.getSession();
+          if (data?.session) {
+            adminUnlocked = true;
+          }
+        }
         if (!adminUnlocked) {
+          document.getElementById('btnClientView').classList.add('active');
           const inp = document.getElementById('adminPinInput');
           const err = document.getElementById('pinErrMsg');
           inp.value = '';
           err.style.display = 'none';
+          setPinVisibility(false);
           document.getElementById('adminPinModal').classList.add('open');
-          setTimeout(() => inp.focus(), 80);
+          setTimeout(() => document.getElementById('adminEmailInput').focus(), 80);
           return;
         }
         openAdminDashboard();
+      } else if (view === 'driver') {
+        document.getElementById('clientView').style.display = 'none';
+        document.getElementById('adminView').style.display = 'none';
+        document.getElementById('driverView').style.display = 'block';
+        document.getElementById('topCartBtn').style.display = 'none';
+        document.getElementById('stickyCart').style.display = 'none';
+        document.getElementById('btnDriverView').classList.add('active');
+        initDriverSelector();
+        subscribeOrdersRealtime();
+        await loadOrders();
+        renderDriverPortal();
       } else {
         document.getElementById('adminView').style.display = 'none';
+        document.getElementById('driverView').style.display = 'none';
         document.getElementById('clientView').style.display = 'block';
         document.getElementById('topCartBtn').style.display = 'inline-flex';
-        document.getElementById('btnAdminView').classList.remove('active');
         document.getElementById('btnClientView').classList.add('active');
         syncCart();
       }
     }
 
-    function verifyAdminPin() {
-      const val = document.getElementById('adminPinInput').value.trim();
+    async function verifyAdminLogin() {
+      const email = document.getElementById('adminEmailInput').value.trim();
+      const password = document.getElementById('adminPinInput').value;
       const err = document.getElementById('pinErrMsg');
-      if (val === ADMIN_PIN) {
-        adminUnlocked = true;
-        closeModal('adminPinModal');
-        openAdminDashboard();
-      } else {
+      const btn = document.getElementById('pinSubmitBtn');
+
+      if (!email || !password) {
         err.textContent = t().pinErr;
         err.style.display = 'block';
-        document.getElementById('adminPinInput').select();
+        return;
       }
+
+      btn.disabled = true;
+      btn.textContent = '...';
+
+      if (sb) {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        btn.disabled = false;
+        btn.textContent = t().pinBtn;
+        if (error) {
+          err.textContent = t().pinErr;
+          err.style.display = 'block';
+          return;
+        }
+        adminUnlocked = true;
+        setPinVisibility(false);
+        document.getElementById('adminPinInput').value = '';
+        closeModal('adminPinModal');
+        openAdminDashboard();
+      }
+    }
+
+    async function logoutAdmin() {
+      if (sb) await sb.auth.signOut();
+      adminUnlocked = false;
+      switchView('client');
+      showToast('تم تسجيل الخروج من لوحة الإدارة');
     }
 
     function openAdminDashboard() {
       document.getElementById('clientView').style.display = 'none';
+      document.getElementById('driverView').style.display = 'none';
       document.getElementById('adminView').style.display = 'block';
       document.getElementById('topCartBtn').style.display = 'none';
       document.getElementById('stickyCart').style.display = 'none';
       document.getElementById('btnClientView').classList.remove('active');
+      document.getElementById('btnDriverView').classList.remove('active');
       document.getElementById('btnAdminView').classList.add('active');
+      subscribeOrdersRealtime();
       loadOrders();
-    }
-
-    function storeBadgeIcon(category = '') {
-      if (category.includes('صيدل')) return '💊';
-      if (category.includes('بقال') || category.includes('سوبر')) return '🛒';
-      return '🍽️';
+      renderAdminCatalog();
     }
 
     function getItemImage(item) {
       if (item.image_url) return item.image_url;
       const name = (item.name || '').toLowerCase();
-      const isPharmaStore = (activeStore?.category || '').includes('صيدل');
-      if (isPharmaStore || /بنادول|بروفين|فلاجيل|دولفين|أوتريفين|اوتريفين|نقط|محلول|مضغوطات|فيتامين|دواء|مسكن/.test(name)) return PHOTOS.pharma;
-      if (/كريم|غسول|شامبو|لوشن|مرطب|معجون|زيت|بودرة|مناديل/.test(name)) return PHOTOS.care;
+      const cat = activeStore?.category || '';
+      if (cat.includes('بقال') || cat.includes('سوبر') || cat.includes('هايبر') || /أرز|زيت|سكر|حليب|جبنة|مكرونة|بيض|شاي|سمن|صلصة|عدس|فول|مسحوق|تونة|حلاوة|مربى|دقيق|مناديل|صابون|مياه|عصائر|منظف/.test(name)) return PHOTOS.grocery;
+      if (cat.includes('صيدل') || /بنادول|بروفين|فلاجيل|دولفين|أوتريفين|اوتريفين|نقط|محلول|مضغوطات|فيتامين|دواء|مسكن|ترمومتر|حفاضات|كونجستال|أوجمنتين|بانتينول|كحول|جهاز|كتافلام|ستربسلز|انتينال|فولتارين|بلاستر|كلاريتين|جافيسكون|قطرة|قطن|حليب أطفال|سيتال|نيبولايزر|مقياس|123|ديفيدو|كولد|أوميبرازول|ميوكوسول|أنتي كوكس/.test(name)) return PHOTOS.pharma;
+      if (/كريم|غسول|شامبو|لوشن|مرطب|معجون|بودرة|سيروم|واقي/.test(name)) return PHOTOS.care;
       if (/برجر/.test(name)) return PHOTOS.burger;
-      if (/شاورما|كريب|ساندوتش|فول|طعمية/.test(name)) return PHOTOS.shawarma;
+      if (/شاورما|كريب|ساندوتش|فول|طعمية|حواوشي|بريك|كبدة|سجق|كشري/.test(name)) return PHOTOS.shawarma;
       if (/بيتزا|فطير/.test(name)) return PHOTOS.pizza;
-      if (/كفتة|مشوي|فراخ|كباب|جريل/.test(name)) return PHOTOS.grill;
+      if (/كفتة|مشوي|فراخ|فرخة|كباب|جريل|بروستد|ستربس|عكاوي|شيش|طرب|حمام/.test(name)) return PHOTOS.grill;
+      if (cat.includes('كافيه') || /لاتيه|وافل|عصير|موكا|سموزي|قهوة|أم علي/.test(name)) return PHOTOS.cafe;
       return PHOTOS.meals;
     }
 
     function isFoodItem(item) {
-      return !((activeStore?.category || '').includes('صيدل') || /بنادول|بروفين|فلاجيل|دولفين|أوتريفين|اوتريفين|نقط|محلول|مضغوطات|فيتامين|كريم|غسول|شامبو|لوشن|مرطب|معجون|زيت|بودرة|مناديل/i.test(item.name || ''));
+      const cat = activeStore?.category || '';
+      if (cat.includes('صيدل') || cat.includes('بقال') || cat.includes('سوبر') || cat.includes('هايبر')) return false;
+      return !(/بنادول|بروفين|فلاجيل|دولفين|أوتريفين|اوتريفين|نقط|محلول|مضغوطات|فيتامين|كريم|غسول|شامبو|لوشن|مرطب|معجون|زيت|بودرة|مناديل|أرز|سكر|حليب|دواء|123|ديفيدو|كولد|أوميبرازول|ميوكوسول|أنتي كوكس/i.test(item.name || ''));
     }
 
     async function loadStores() {
-      try {
-        const res = await fetch(`${API}/stores`);
-        const data = await res.json();
-        stores = Array.isArray(data) ? data : (data.stores || data.data || []);
-        filterStores();
-      } catch (e) {
-        document.getElementById('storesGrid').innerHTML = `<p style="color:var(--err);font-weight:800;">${t().errConn}</p>`;
+      if (sb) {
+        const { data, error } = await sb.from('stores').select('*').order('id', { ascending: true });
+        if (!error && Array.isArray(data) && data.length) {
+          stores = mergeWithDefaultStores(data);
+          saveLocalStoresList(stores);
+          filterStores();
+          return;
+        }
       }
+
+      try {
+        const savedStores = JSON.parse(localStorage.getItem(LOCAL_STORES_KEY) || 'null');
+        if (Array.isArray(savedStores) && savedStores.length) {
+          stores = mergeWithDefaultStores(savedStores);
+          filterStores();
+          return;
+        }
+      } catch (e) {}
+
+      stores = [...QOUS_DEFAULT_STORES];
+      filterStores();
     }
 
     function setCat(cat, btn) {
@@ -873,43 +2785,94 @@
     function filterStores() {
       const tr = t();
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const menusMap = getLocalMenusMap();
       const list = stores.filter(s => {
         const okCat = currentCat === 'all' || (s.category && s.category.includes(currentCat));
-        const okQ = !q || s.name.toLowerCase().includes(q) || (s.category && s.category.toLowerCase().includes(q));
+        const okQ = !q || s.name.toLowerCase().includes(q) || (s.category && s.category.toLowerCase().includes(q)) || (s.address && s.address.toLowerCase().includes(q));
         return okCat && okQ;
       });
       const grid = document.getElementById('storesGrid');
       document.getElementById('storesCount').textContent = tr.storeCount(list.length);
-      grid.innerHTML = list.length ? list.map(s => `
-        <div class="store-card ${activeStore?.id === s.id ? 'selected' : ''}" onclick="openStore(${s.id})">
-          <div style="font-size:11px;font-weight:800;color:var(--accent);">${s.category || ''}</div>
-          <h3><span>${storeBadgeIcon(s.category)}</span><span>${s.name}</span></h3>
-          <p>${tr.deliveryInfo(s.delivery_fee ?? 10)}</p>
-        </div>
-      `).join('') : `<p style="color:var(--muted);">${tr.noStores}</p>`;
+      grid.innerHTML = list.length ? list.map(s => {
+        const isOpen = s.is_open !== false;
+        const brand = getStoreBrandStyle(s);
+        const itemCount = (menusMap[s.id] || []).length;
+        const eta = estimateMotorcycleDelivery(s);
+        const etaText = isOpen
+          ? (lang === 'ar'
+              ? `🏍️ الوصول إلى ${eta.area}: ${eta.minTotal}–${eta.maxTotal} د (${eta.roadKm} كم)`
+              : `🏍️ ETA to ${eta.area}: ${eta.minTotal}–${eta.maxTotal}m (${eta.roadKm} km)`)
+          : (lang === 'ar' ? '🔴 مغلق حالياً' : '🔴 Currently Closed');
+        return `
+          <div class="store-card ${activeStore?.id === s.id ? 'selected' : ''} ${!isOpen ? 'closed-store' : ''}" onclick="openStore(${s.id})">
+            <div class="store-banner" style="background-image:${brand.bgImage};">
+              <span class="store-cat-tag">${s.category || ''}</span>
+              ${itemCount ? `<span class="store-items-count-tag">${itemCount} صنف</span>` : ''}
+              <div class="store-logo-badge" style="color:${brand.color};">${brand.logo}</div>
+            </div>
+            <div class="store-card-body">
+              <div>
+                <div class="store-card-title-row">
+                  <span class="store-mini-emblem" style="background:${brand.color};">${brand.logo}</span>
+                  <h3>${s.name}</h3>
+                </div>
+                <p>${tr.deliveryInfo(eta.dynamicFee)}</p>
+                ${s.address ? `<p class="store-addr">📍 ${s.address}</p>` : ''}
+              </div>
+              <span class="eta-pill" style="${!isOpen ? 'background:#fee2e2;color:var(--err);border-color:#fecaca;' : ''}">${etaText}</span>
+            </div>
+          </div>
+        `;
+      }).join('') : `<p style="color:var(--muted);">${tr.noStores}</p>`;
     }
 
     async function openStore(id) {
       const tr = t();
-      activeStore = stores.find(s => s.id === id);
+      activeStore = stores.find(s => Number(s.id) === Number(id));
+      if (!activeStore) return;
+      if (activeStore.is_open === false) {
+        showToast(lang === 'ar' ? 'عذراً، هذا المتجر مغلق حالياً' : 'Sorry, this store is currently closed');
+        return;
+      }
       cart = {};
       filterStores();
       syncCart();
       const sec = document.getElementById('menuSection');
       const grid = document.getElementById('menuGrid');
+      const brand = getStoreBrandStyle(activeStore);
+      const eta = estimateMotorcycleDelivery(activeStore);
+
+      const bannerEl = document.getElementById('activeStoreBanner');
+      const logoEl = document.getElementById('activeStoreLogo');
+      const badgeEl = document.getElementById('activeStoreBadge');
+      if (bannerEl) bannerEl.style.backgroundImage = brand.bgImage;
+      if (logoEl) {
+        logoEl.textContent = brand.logo;
+        logoEl.style.color = brand.color;
+      }
+      if (badgeEl) badgeEl.textContent = activeStore.category || '';
+
       document.getElementById('menuTitle').textContent = tr.menuOf(activeStore.name);
-      document.getElementById('menuFee').textContent = tr.menuFee(activeStore.delivery_fee ?? 10);
+      document.getElementById('menuFee').textContent = lang === 'ar'
+        ? `رسوم التوصيل إلى (${eta.area}): ${eta.dynamicFee} جنيه • 🏍️ الوصول: ${eta.minTotal}–${eta.maxTotal} دقيقة (${eta.roadKm} كم)`
+        : `Delivery to (${eta.area}): ${eta.dynamicFee} EGP • 🏍️ ETA: ${eta.minTotal}–${eta.maxTotal} mins (${eta.roadKm} km)`;
       sec.style.display = 'block';
       grid.innerHTML = `<p style="color:var(--muted);">${tr.loading}</p>`;
-      try {
-        const res = await fetch(`${API}/stores/${id}/menu`);
-        const data = await res.json();
-        menu = Array.isArray(data) ? data : (data.menu || data.items || data.data || []);
-        renderMenu();
-        sec.scrollIntoView({ behavior: 'smooth' });
-      } catch (e) {
-        grid.innerHTML = `<p style="color:var(--err);">${tr.errConn}</p>`;
+
+      const localMap = getLocalMenusMap();
+      let loadedMenu = localMap[id] || [];
+
+      if (sb) {
+        const { data, error } = await sb.from('menu_items').select('*').eq('store_id', Number(id)).order('id', { ascending: true });
+        if (!error && Array.isArray(data) && data.length) {
+          const availableCloud = data.filter(m => m.is_available !== false);
+          loadedMenu = mergeMenuArrays(loadedMenu, availableCloud);
+        }
       }
+
+      menu = loadedMenu;
+      renderMenu();
+      sec.scrollIntoView({ behavior: 'smooth' });
     }
 
     function renderMenu() {
@@ -968,25 +2931,87 @@
       const bar = document.getElementById('stickyCart');
       const isClient = document.getElementById('clientView').style.display !== 'none';
       if (count > 0 && isClient) {
-        const fee = activeStore?.delivery_fee ?? 10;
+        const eta = estimateMotorcycleDelivery(activeStore);
+        const fee = eta.dynamicFee;
         bar.style.display = 'flex';
-        document.getElementById('stickyInfo').textContent = tr.itemsCount(count);
+        document.getElementById('stickyInfo').textContent = `${tr.itemsCount(count)} • 🏍️ ${eta.minTotal}–${eta.maxTotal} د`;
         document.getElementById('stickyTotal').textContent = `${sum + fee} ${tr.currencyLong}`;
       } else {
         bar.style.display = 'none';
       }
     }
 
+   function getItemIngredients3D(item) {
+      const name = (item.name || '').toLowerCase();
+
+      // لو الصنف نفسه فيه مصفوفة مكونات مخصصة من قاعدة البيانات
+      if (Array.isArray(item.ingredients_3d) && item.ingredients_3d.length) {
+        return item.ingredients_3d;
+      }
+
+      // برجر
+      if (/برجر|burger|زنجر/.test(name)) {
+        return [
+          { name: lang === 'ar' ? 'خبز بريوش طازج (الطبقة العليا)' : 'Toasted Brioche Bun (Top)', note: lang === 'ar' ? 'محمص بالزبدة' : 'Butter toasted', img: 'https://images.unsplash.com/photo-1586190848861-99aa4a171e90?w=300&auto=format&fit=crop' },
+          { name: lang === 'ar' ? 'خس وطماطم طازجة' : 'Fresh Lettuce & Tomato', note: lang === 'ar' ? 'خضار يومي' : 'Crisp veggies', img: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=300&auto=format&fit=crop' },
+          { name: lang === 'ar' ? 'جبنة شيدر ذائبة' : 'Melted Cheddar Cheese', note: lang === 'ar' ? 'طبقة غنية' : 'Rich melted slice', img: 'https://images.unsplash.com/photo-1618164436241-4473940d1f5c?w=300&auto=format&fit=crop' },
+          { name: lang === 'ar' ? 'شريحة لحم / دجاج مشوي' : 'Grilled Patty / Crispy Chicken', note: lang === 'ar' ? 'متبل وطازج' : 'Seasoned & juicy', img: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=300&auto=format&fit=crop' },
+          { name: lang === 'ar' ? 'صوص خاص (القاعدة)' : 'Signature Sauce (Base)', note: lang === 'ar' ? 'باربكيو / مايونيز' : 'BBQ / Mayo', img: 'https://images.unsplash.com/photo-1472476443507-c7a5948772fc?w=300&auto=format&fit=crop' }
+        ];
+      }
+
+      // شاورما / كريب / حواوشي / ساندوتش
+      if (/شاورما|كريب|حواوشي|ساندوتش|كبدة|سجق|كفتة/.test(name)) {
+        return [
+          { name: lang === 'ar' ? 'خبز سوري / بلدي ساخن' : 'Warm Flatbread / Pita', note: lang === 'ar' ? 'ملفوف ومحمص' : 'Freshly wrapped', img: 'https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=300&auto=format&fit=crop' },
+          { name: lang === 'ar' ? 'الحشو الأساسي المتبل' : 'Seasoned Main Filling', note: lang === 'ar' ? 'مطبوخ على السيخ / الفحم' : 'Chargrilled & spiced', img: 'https://images.unsplash.com/photo-1529006557810-274b9b2fc783?w=300&auto=format&fit=crop' },
+          { name: lang === 'ar' ? 'بطاطس محمرة ومخلل' : 'Crispy Fries & Pickles', note: lang === 'ar' ? 'قرمشة إضافية' : 'Extra crunch', img: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=300&auto=format&fit=crop' },
+          { name: lang === 'ar' ? 'صوص تومية / طحينة' : 'Garlic / Tahini Sauce', note: lang === 'ar' ? 'طعم غني' : 'Creamy dressing', img: 'https://images.unsplash.com/photo-1472476443507-c7a5948772fc?w=300&auto=format&fit=crop' }
+        ];
+      }
+
+      // بيتزا / فطير
+      if (/بيتزا|فطير/.test(name)) {
+        return [
+          { name: lang === 'ar' ? 'جبنة موتزاريلا مطاطة' : 'Mozzarella Cheese', note: lang === 'ar' ? 'مذابة في الفرن' : 'Oven melted', img: 'https://images.unsplash.com/photo-1618164436241-4473940d1f5c?w=300&auto=format&fit=crop' },
+          { name: lang === 'ar' ? 'تشكيلة لحوم وخضار' : 'Toppings & Veggies', note: lang === 'ar' ? 'فلفل وزيتون وطازج' : 'Freshly topped', img: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=300&auto=format&fit=crop' },
+          { name: lang === 'ar' ? 'عجينة إيطالي وصوص طماطم' : 'Crust & Tomato Sauce', note: lang === 'ar' ? 'مخبوزة طازجة' : 'Freshly baked', img: 'https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=300&auto=format&fit=crop' }
+        ];
+      }
+
+      // الافتراضي لباقي الوجبات والمشويات
+      return [
+        { name: lang === 'ar' ? 'الوجبة الرئيسية' : 'Main Dish', note: lang === 'ar' ? 'تحضير طازج' : 'Freshly prepared', img: getItemImage(item) },
+        { name: lang === 'ar' ? 'سلطة خضراء وطحينة' : 'Fresh Salad & Tahini', note: lang === 'ar' ? 'تقدم بجانب الوجبة' : 'Served on the side', img: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=300&auto=format&fit=crop' },
+        { name: lang === 'ar' ? 'صوصات وإضافات' : 'Sauces & Extras', note: lang === 'ar' ? 'حسب الطلب' : 'Made to order', img: 'https://images.unsplash.com/photo-1472476443507-c7a5948772fc?w=300&auto=format&fit=crop' }
+      ];
+    }
+
     function open3d(id) {
       const tr = t();
       const it = menu.find(m => m.id === id);
       if (!it) return;
+
+      const layers = getItemIngredients3D(it);
       document.getElementById('m3dTitle').textContent = tr.m3dTitle(it.name);
-      document.getElementById('m3dLayers').innerHTML = tr.m3dLayers.map((p, i) => `<div style="background:#fafaf9;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:800;">${tr.layerLbl(i + 1, p)}</div>`).join('');
-      document.getElementById('m3dAddBtn').textContent = tr.m3dAdd;
+
+      const container = document.getElementById('m3dLayers');
+      container.className = 'layers-3d-stage';
+      container.innerHTML = layers.map((layer, i) => `
+        <div class="layer-3d-card">
+          <img class="layer-3d-img" src="${layer.img}" alt="${layer.name}" onerror="this.src='${PHOTOS.meals}'" />
+          <div class="layer-3d-info">
+            <strong>${i + 1}. ${layer.name}</strong>
+            <small>${layer.note || ''}</small>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('m3dAddBtn').textContent = `${tr.m3dAdd} — ${it.price} ${tr.currency}`;
       document.getElementById('m3dAddBtn').onclick = () => { changeQty(it.id, 1); closeModal('modal3d'); };
       document.getElementById('modal3d').classList.add('open');
     }
+    
 
     function renderCartList() {
       const tr = t();
@@ -1000,57 +3025,153 @@
         sum += sub;
         return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #f5f5f4;font-size:13px;"><span><strong>${q}×</strong> ${it.name}</span><strong>${sub} ${tr.currency}</strong></div>`;
       }).join('') : `<p style="color:var(--muted);font-size:13px;">${tr.emptyCart}</p>`;
-      const fee = entries.length ? (activeStore?.delivery_fee ?? 10) : 0;
+      const eta = activeStore ? estimateMotorcycleDelivery(activeStore) : { dynamicFee: 10 };
+      const fee = entries.length ? eta.dynamicFee : 0;
       document.getElementById('sumItems').textContent = `${sum} ${tr.currencyLong}`;
       document.getElementById('sumFee').textContent = `${fee} ${tr.currencyLong}`;
       document.getElementById('sumTotal').textContent = `${sum + fee} ${tr.currencyLong}`;
+      recalculateNearestDriver();
+      updateOrderEtaBox();
+      renderConfirmedOrdersInCart();
     }
 
     function openCart() {
       renderCartList();
       document.getElementById('orderMsg').className = 'msg';
+      document.getElementById('whatsappOrderLink').style.display = 'none';
       document.getElementById('cartModal').classList.add('open');
     }
 
-    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function closeModal(id) {
+      if (id === 'adminPinModal') {
+        setPinVisibility(false);
+        const inp = document.getElementById('adminPinInput');
+        if (inp) inp.value = '';
+      }
+      document.getElementById(id).classList.remove('open');
+    }
 
     async function sendOrder() {
       const tr = t();
-      const orderItems = Object.entries(cart).map(([itemId, qty]) => ({ itemId: Number(itemId), qty }));
+      const orderItems = Object.entries(cart).map(([itemId, qty]) => {
+        const found = menu.find(m => m.id == itemId);
+        return { itemId: Number(itemId), name: found?.name || '', price: found?.price || 0, qty };
+      });
       const customerName = document.getElementById('cName').value.trim();
       const phone = document.getElementById('cPhone').value.trim();
       const area = document.getElementById('cArea').value;
       const street = document.getElementById('cAddress').value.trim();
       const address = street ? `${area} - ${street}` : area;
+      const paymentRef = (document.getElementById('cPaymentRef')?.value || '').trim();
       const msg = document.getElementById('orderMsg');
+      const waBtn = document.getElementById('whatsappOrderLink');
 
       if (!activeStore || !orderItems.length) { msg.textContent = tr.errEmpty; msg.className = 'msg err'; return; }
       if (!customerName || !phone) { msg.textContent = tr.errFields; msg.className = 'msg err'; return; }
+      if (selectedPaymentMethod !== 'cash' && !paymentRef) {
+        msg.textContent = selectedPaymentMethod === 'vodafone_cash'
+          ? (lang === 'ar' ? 'أدخل رقم المحفظة المحوِّلة أو مرجع فودافون كاش' : 'Enter Vodafone Cash sender number or reference')
+          : (lang === 'ar' ? 'أدخل رقم مرجع تحويل إنستا باي أو اسم الحساب' : 'Enter InstaPay reference or sender handle');
+        msg.className = 'msg err';
+        return;
+      }
+
+try {
+        localStorage.setItem('qous_last_phone', phone);
+        localStorage.setItem('qous_customer_profile', JSON.stringify({
+          name: customerName,
+          phone,
+          area,
+          address: street
+        }));
+      } catch (e) {}
+
+      const assignedDriver = nearestDriverMatch?.name || '';
+      const eta = estimateMotorcycleDelivery(activeStore, area);
+      const estimatedEtaText = `${eta.minTotal}–${eta.maxTotal} دقيقة (${eta.roadKm} كم بالموتوسيكل)`;
+      const itemsSubtotal = orderItems.reduce((acc, it) => acc + (it.price * it.qty), 0);
+      const totalAmount = itemsSubtotal + eta.dynamicFee;
+      const gpsPayload = customerCoords ? { customer_lat: customerCoords.lat, customer_lng: customerCoords.lng } : {};
 
       const btn = document.getElementById('sendOrderBtn');
       btn.disabled = true; btn.textContent = tr.sending;
+      let createdId = 'QOUS-' + Math.floor(1000 + Math.random() * 9000);
+      let serverOrder = null;
+
       try {
         const res = await fetch(`${API}/orders`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ customerName, phone, address, storeId: activeStore.id, items: orderItems })
+          body: JSON.stringify({
+            customerName,
+            phone,
+            address,
+            storeId: activeStore.id,
+            items: orderItems,
+            driverName: assignedDriver,
+            estimatedEta: estimatedEtaText,
+            deliveryFee: eta.dynamicFee,
+            paymentMethod: selectedPaymentMethod,
+            paymentReference: selectedPaymentMethod !== 'cash' ? paymentRef : '',
+            paymentRef: selectedPaymentMethod !== 'cash' ? paymentRef : '',
+            lat: customerCoords?.lat || null,
+            lng: customerCoords?.lng || null,
+            ...gpsPayload
+          })
         });
         const data = await res.json();
         if (res.ok && data.success !== false) {
-          msg.textContent = tr.orderOk;
-          msg.className = 'msg ok';
-          cart = {}; renderMenu(); syncCart();
-          setTimeout(() => closeModal('cartModal'), 1200);
-        } else {
-          msg.textContent = data.message || tr.errConn;
-          msg.className = 'msg err';
+          serverOrder = data.order || {};
+          if (serverOrder.id) createdId = String(serverOrder.id);
         }
-      } catch (e) {
-        msg.textContent = tr.errConn;
-        msg.className = 'msg err';
-      } finally {
-        btn.disabled = false; btn.textContent = tr.confirmOrder;
+      } catch (e) {}
+
+      recordConfirmedOrder({
+        ...serverOrder,
+        id: createdId,
+        customer_name: customerName,
+        phone,
+        address,
+        store_id: activeStore.id,
+        store_name: activeStore.name,
+        items: orderItems,
+        total_amount: totalAmount,
+        driver_name: serverOrder?.driver_name || assignedDriver,
+        estimated_eta: estimatedEtaText,
+        payment_method: selectedPaymentMethod,
+        payment_reference: selectedPaymentMethod !== 'cash' ? paymentRef : '',
+        payment_verified: false,
+        status: serverOrder?.status || 'قيد التأكيد',
+        ...gpsPayload
+      });
+
+      const payLabel = selectedPaymentMethod === 'vodafone_cash'
+        ? `فودافون كاش (${paymentRef})`
+        : (selectedPaymentMethod === 'instapay' ? `إنستا باي (${paymentRef})` : 'كاش عند الاستلام');
+      const itemsLines = orderItems.map(it => `- ${it.qty}× ${it.name}`).join('\n');
+      const waText = encodeURIComponent(
+        `طلب جديد من قوص طلبات 🏍️\n` +
+        `رقم الطلب: #${createdId}\n` +
+        `المتجر: ${activeStore.name}\n` +
+        `العميل: ${customerName} (${phone})\n` +
+        `العنوان: ${address}\n` +
+        `الأصناف:\n${itemsLines}\n` +
+        `التوصيل: ${eta.dynamicFee} جنيه\n` +
+        `الإجمالي: ${totalAmount} جنيه\n` +
+        `الدفع: ${payLabel}`
+      );
+      if (waBtn) {
+        waBtn.href = `https://wa.me/${ADMIN_WHATSAPP}?text=${waText}`;
+        waBtn.style.display = 'block';
       }
+
+      msg.textContent = `${tr.orderOk} (رقم الطلب: #${createdId} • ${estimatedEtaText})`;
+      msg.className = 'msg ok';
+      if (document.getElementById('cPaymentRef')) document.getElementById('cPaymentRef').value = '';
+      selectPaymentMethod('cash');
+      cart = {}; renderMenu(); syncCart();
+      renderConfirmedOrdersInCart();
+      btn.disabled = false; btn.textContent = tr.confirmOrder;
     }
 
     function statusClass(st = '') {
@@ -1080,16 +3201,46 @@
     async function loadOrders() {
       const tr = t();
       const box = document.getElementById('ordersList');
-      box.innerHTML = `<p style="color:var(--muted);">${tr.loading}</p>`;
+      if (box) box.innerHTML = `<p style="color:var(--muted);">${tr.loading}</p>`;
+
+      if (sb) {
+        const { data, error } = await sb
+          .from('orders')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!error && Array.isArray(data)) {
+          orders = data.map(normalizeOrderRow);
+          data.forEach(row => {
+            settlements[row.id] = {
+              ...(settlements[row.id] || {}),
+              driver: row.driver_name || settlements[row.id]?.driver || '',
+              settled: Boolean(row.settled),
+              paymentVerified: Boolean(row.payment_verified ?? settlements[row.id]?.paymentVerified),
+              deliveryPhotoUrl: row.delivery_photo_url || settlements[row.id]?.deliveryPhotoUrl || '',
+              capturedAt: row.proof_captured_at || settlements[row.id]?.capturedAt || ''
+            };
+          });
+          saveSettlements();
+          persistOrdersLocal();
+          updateConfirmedOrdersBadge();
+          updateAdminStats();
+          renderAdminOrders();
+          renderDriverPortal();
+          return;
+        }
+      }
+
       try {
         const res = await fetch(`${API}/orders`);
         const data = await res.json();
-        orders = Array.isArray(data) ? data : (data.orders || data.data || []);
-        updateAdminStats();
-        renderAdminOrders();
+        orders = (Array.isArray(data) ? data : (data.orders || data.data || [])).map(normalizeOrderRow);
       } catch (e) {
-        box.innerHTML = `<p style="color:var(--err);font-weight:800;">${tr.errConn}</p>`;
+        orders = [];
       }
+      loadSavedOrders();
+      updateAdminStats();
+      renderAdminOrders();
+      renderDriverPortal();
     }
 
     function updateAdminStats() {
@@ -1097,10 +3248,16 @@
       const done = orders.filter(o => (o.status || '').includes('تسليم'));
       const active = orders.filter(o => { const st = o.status || 'قيد التأكيد'; return !st.includes('تسليم') && !st.includes('ملغي'); });
       const cash = done.reduce((acc, o) => acc + getOrderTotal(o), 0);
+      const pendingCash = done.reduce((acc, o) => {
+        const isSettled = Boolean(settlements[o.id]?.settled ?? o.settled);
+        return isSettled ? acc : acc + getOrderTotal(o);
+      }, 0);
+
       document.getElementById('stAll').textContent = orders.length;
       document.getElementById('stActive').textContent = active.length;
       document.getElementById('stDone').textContent = done.length;
       document.getElementById('stCash').textContent = `${cash} ${tr.currency}`;
+      document.getElementById('stPendingCash').textContent = `${pendingCash} ${tr.currency}`;
     }
 
     function setAdminStatus(st, btn) {
@@ -1110,20 +3267,184 @@
       renderAdminOrders();
     }
 
+    function assignOrderDriver(orderId, driverName) {
+      const cleanName = (driverName || '').trim();
+      settlements[orderId] = { ...(settlements[orderId] || {}), driver: cleanName };
+      const target = orders.find(x => String(x.id) === String(orderId));
+      if (target) {
+        target.driver_name = cleanName;
+        sbUpsertOrder(target);
+      }
+      persistOrdersLocal();
+      saveSettlements();
+      renderAdminOrders();
+      renderDriverPortal();
+    }
+
+    function toggleOrderSettlement(orderId, settled) {
+      settlements[orderId] = { ...(settlements[orderId] || {}), settled: Boolean(settled) };
+      const target = orders.find(x => String(x.id) === String(orderId));
+      if (target) {
+        target.settled = Boolean(settled);
+        sbUpsertOrder(target);
+      }
+      saveSettlements();
+      persistOrdersLocal();
+      updateAdminStats();
+      renderAdminOrders();
+      renderDriverPortal();
+      showToast(lang === 'ar'
+        ? (settled ? `تمت تسوية الطلب #${orderId}` : `تم إلغاء تسوية الطلب #${orderId}`)
+        : (settled ? `Order #${orderId} settled` : `Order #${orderId} unsettled`));
+    }
+
+    function togglePaymentVerification(orderId, verified) {
+      settlements[orderId] = { ...(settlements[orderId] || {}), paymentVerified: Boolean(verified) };
+      const target = orders.find(x => String(x.id) === String(orderId));
+      if (target) {
+        target.payment_verified = Boolean(verified);
+        sbUpsertOrder(target);
+      }
+      saveSettlements();
+      persistOrdersLocal();
+      renderAdminOrders();
+      renderDriverPortal();
+      showToast(verified ? `✅ تم تأكيد استلام التحويل للطلب #${orderId}` : `⏳ تم إلغاء تأكيد التحويل للطلب #${orderId}`);
+    }
+
+    async function handleDeliveryPhotoCapture(orderId, file) {
+      if (!file) return;
+      const capturedAt = new Date().toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US');
+
+      const cloudUrl = await uploadProofToCloud(orderId, file);
+      if (cloudUrl) {
+        settlements[orderId] = { ...(settlements[orderId] || {}), deliveryPhotoUrl: cloudUrl, capturedAt };
+        const target = orders.find(x => String(x.id) === String(orderId));
+        if (target) {
+          target.delivery_photo_url = cloudUrl;
+          target.proof_captured_at = capturedAt;
+          await sbUpsertOrder(target);
+        }
+        saveSettlements();
+        persistOrdersLocal();
+        renderAdminOrders();
+        renderDriverPortal();
+        showToast(lang === 'ar' ? `تم رفع صورة التسليم سحابياً للطلب #${orderId}` : `Cloud delivery photo saved for #${orderId}`);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        if (!dataUrl) return;
+        settlements[orderId] = { ...(settlements[orderId] || {}), deliveryPhotoUrl: dataUrl, capturedAt };
+        const target = orders.find(x => String(x.id) === String(orderId));
+        if (target) {
+          target.delivery_photo_url = dataUrl;
+          target.proof_captured_at = capturedAt;
+        }
+        saveSettlements();
+        persistOrdersLocal();
+        renderAdminOrders();
+        renderDriverPortal();
+        showToast(lang === 'ar' ? `تم حفظ صورة التسليم محلياً للطلب #${orderId}` : `Local proof saved for order #${orderId}`);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function openDeliveryProof(photoUrl, orderId, capturedAt = '') {
+      if (!photoUrl) {
+        showToast(lang === 'ar' ? `لا توجد صورة تسليم للطلب #${orderId}` : `No delivery photo for order #${orderId}`);
+        return;
+      }
+      document.getElementById('proofModalTitle').textContent = lang === 'ar'
+        ? `صورة إثبات التسليم — طلب #${orderId}`
+        : `Delivery Proof — Order #${orderId}`;
+      document.getElementById('proofModalImg').src = photoUrl;
+      document.getElementById('proofModalMeta').textContent = capturedAt
+        ? (lang === 'ar' ? `وقت الالتقاط: ${capturedAt}` : `Captured at: ${capturedAt}`)
+        : '';
+      document.getElementById('proofModal').classList.add('open');
+    }
+
+    function renderDriverSummary(drvQ, matchingOrders) {
+      const summaryBox = document.getElementById('driverSummaryBox');
+      if (!summaryBox) return;
+      const tr = t();
+
+      if (!drvQ) {
+        summaryBox.innerHTML = lang === 'ar'
+          ? `<span>اكتب اسم مندوب في خانة الفلترة لعرض ملخص طلباته وحساب التصفية.</span>`
+          : `<span>Type a driver name in the filter to see order count and settlement summary.</span>`;
+        return;
+      }
+
+      const delivered = matchingOrders.filter(o => (o.status || '').includes('تسليم'));
+      const unsettledAmount = delivered.reduce((acc, o) => {
+        const isSettled = Boolean(settlements[o.id]?.settled ?? o.settled);
+        return isSettled ? acc : acc + getOrderTotal(o);
+      }, 0);
+      const settledAmount = delivered.reduce((acc, o) => {
+        const isSettled = Boolean(settlements[o.id]?.settled ?? o.settled);
+        return isSettled ? acc + getOrderTotal(o) : acc;
+      }, 0);
+
+      summaryBox.innerHTML = lang === 'ar'
+        ? `
+          <div><strong>المندوب:</strong> ${drvQ} • <strong>الطلبات المطابقة:</strong> ${matchingOrders.length}</div>
+          <div><strong>المحصّل والمصفّى:</strong> ${settledAmount} ${tr.currency} • <strong style="color:var(--warn);">مطلوب للتصفية:</strong> ${unsettledAmount} ${tr.currency}</div>
+        `
+        : `
+          <div><strong>Driver:</strong> ${drvQ} • <strong>Orders:</strong> ${matchingOrders.length}</div>
+          <div><strong>Settled:</strong> ${settledAmount} ${tr.currency} • <strong style="color:var(--warn);">Unsettled:</strong> ${unsettledAmount} ${tr.currency}</div>
+        `;
+    }
+
+    function renderPaymentBadge(o) {
+      const method = o.payment_method || 'cash';
+      const ref = o.payment_reference || '';
+      const isVerified = Boolean(settlements[o.id]?.paymentVerified ?? o.payment_verified);
+      if (method === 'instapay') {
+        const vTag = isVerified ? '✅ مؤكد' : '⏳ بانتظار التأكيد';
+        return `<span class="cash-pill" style="background:#ede9fe;color:#5b21b6;">⚡ InstaPay ${ref ? `(${ref})` : ''} • ${vTag}</span>`;
+      }
+      if (method === 'vodafone_cash') {
+        const vTag = isVerified ? '✅ مؤكد' : '⏳ بانتظار التأكيد';
+        return `<span class="cash-pill" style="background:#fee2e2;color:#991b1b;">📱 Vodafone Cash ${ref ? `(${ref})` : ''} • ${vTag}</span>`;
+      }
+      return `<span class="cash-pill" style="background:#f5f5f4;color:#44403c;">💵 ${lang === 'ar' ? 'كاش' : 'Cash'}</span>`;
+    }
+
     function renderAdminOrders() {
       const tr = t();
       const q = document.getElementById('adminSearch').value.trim().toLowerCase();
+      const drvQ = (document.getElementById('driverFilterInput')?.value || '').trim().toLowerCase();
+      const setFilter = document.getElementById('settlementFilterSelect')?.value || 'all';
+
       const filtered = orders.filter(o => {
         const st = o.status || 'قيد التأكيد';
         const okSt = adminStatusFilter === 'all' || st === adminStatusFilter;
         const text = `${o.id || ''} ${o.customer_name || o.customerName || ''} ${o.phone || ''} ${o.address || ''}`.toLowerCase();
-        return okSt && (!q || text.includes(q));
+        const drvName = (settlements[o.id]?.driver || o.driver_name || '').toLowerCase();
+        const isSettled = Boolean(settlements[o.id]?.settled ?? o.settled);
+        const isTransfer = (o.payment_method || 'cash') !== 'cash';
+        const isVerified = Boolean(settlements[o.id]?.paymentVerified ?? o.payment_verified);
+        const okDrv = !drvQ || drvName.includes(drvQ);
+        const okSet = setFilter === 'all'
+          || (setFilter === 'settled' && isSettled)
+          || (setFilter === 'unsettled' && !isSettled)
+          || (setFilter === 'unverified_transfer' && isTransfer && !isVerified);
+        return okSt && (!q || text.includes(q)) && okDrv && okSet;
       });
+
+      renderDriverSummary(drvQ, filtered);
+
       const box = document.getElementById('ordersList');
       if (!filtered.length) {
         box.innerHTML = `<p style="color:var(--muted);">${tr.noOrders}</p>`;
         return;
       }
+
       box.innerHTML = filtered.map(o => {
         const currentSt = o.status || 'قيد التأكيد';
         const stLabel = tr.statuses[currentSt] || currentSt;
@@ -1131,25 +3452,88 @@
         const stObj = stores.find(s => s.id == (o.store_id || o.storeId));
         const storeLabel = o.store_name || stObj?.name || `#${o.store_id || o.storeId || ''}`;
         const created = o.created_at ? new Date(o.created_at).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US') : '';
+        const drvVal = settlements[o.id]?.driver || o.driver_name || '';
+        const isSettled = Boolean(settlements[o.id]?.settled ?? o.settled);
+        const isTransfer = (o.payment_method || 'cash') !== 'cash';
+        const isVerified = Boolean(settlements[o.id]?.paymentVerified ?? o.payment_verified);
+        const photoUrl = settlements[o.id]?.deliveryPhotoUrl || o.delivery_photo_url || o.delivery_photo || '';
+        const capturedAt = settlements[o.id]?.capturedAt || o.proof_captured_at || '';
+
         return `
           <div class="order-card">
             <div class="order-top">
               <div>
                 <div style="font-size:16px;font-weight:900;">${tr.orderNum(o.id)} — ${storeLabel}</div>
-                <div style="font-size:12px;color:var(--muted);font-weight:700;">${created}</div>
+                <div style="font-size:12px;color:var(--muted);font-weight:700;">${created} ${o.estimated_eta ? `• 🏍️ ${o.estimated_eta}` : ''}</div>
               </div>
-              <span class="badge ${statusClass(currentSt)}">${stLabel}</span>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <span class="badge ${statusClass(currentSt)}">${stLabel}</span>
+                ${renderPaymentBadge(o)}
+                <span class="cash-pill ${isSettled ? 'cash-settled' : 'cash-pending'}">
+                  ${isSettled ? (lang === 'ar' ? 'تمت التصفية' : 'Settled') : (lang === 'ar' ? 'غير مصفّى' : 'Unsettled')}
+                </span>
+              </div>
             </div>
+
             <div class="order-details">
               <div class="detail-box"><span>${tr.custPhone}</span><strong>${name} • ${o.phone || '-'}</strong></div>
               <div class="detail-box"><span>${tr.custAddr}</span><strong>${o.address || '-'}</strong></div>
               <div class="detail-box"><span>${tr.custItems}</span><strong>${formatOrderItems(o)}</strong></div>
             </div>
+
+            <div class="settlement-bar">
+              <label style="font-weight:800;">${lang === 'ar' ? 'المندوب:' : 'Driver:'}</label>
+              <input
+                type="text"
+                value="${drvVal}"
+                placeholder="${lang === 'ar' ? 'مثال: أحمد حسن' : 'e.g. Ahmed Hassan'}"
+                onchange="assignOrderDriver('${o.id}', this.value)"
+              />
+              ${isTransfer ? `
+                <label style="display:inline-flex;align-items:center;gap:4px;font-weight:800;cursor:pointer;color:#5b21b6;">
+                  <input
+                    type="checkbox"
+                    ${isVerified ? 'checked' : ''}
+                    onchange="togglePaymentVerification('${o.id}', this.checked)"
+                  />
+                  ${lang === 'ar' ? '✅ تم استلام التحويل' : '✅ Transfer Verified'}
+                </label>
+              ` : ''}
+              <label style="display:inline-flex;align-items:center;gap:4px;font-weight:800;cursor:pointer;">
+                <input
+                  type="checkbox"
+                  ${isSettled ? 'checked' : ''}
+                  onchange="toggleOrderSettlement('${o.id}', this.checked)"
+                />
+                ${lang === 'ar' ? 'تمت تصفية الكاش' : 'Cash Settled'}
+              </label>
+
+              <label class="proof-btn" style="display:inline-flex;align-items:center;gap:5px;">
+                📷 ${lang === 'ar' ? 'تصوير / رفع إثبات التسليم' : 'Capture / Upload Proof'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  style="display:none;"
+                  onchange="handleDeliveryPhotoCapture('${o.id}', this.files && this.files[0])"
+                />
+              </label>
+
+              ${photoUrl ? `
+                <div class="proof-box" style="margin-top:0;padding-top:0;border-top:none;">
+                  <img class="proof-thumb" src="${photoUrl}" alt="Proof #${o.id}" onclick="openDeliveryProof('${photoUrl}', '${o.id}', '${capturedAt}')" />
+                  <button type="button" class="proof-btn" onclick="openDeliveryProof('${photoUrl}', '${o.id}', '${capturedAt}')">
+                    ${lang === 'ar' ? 'عرض صورة التسليم' : 'View Proof'}
+                  </button>
+                </div>
+              ` : `<span style="color:var(--muted);font-weight:700;">${lang === 'ar' ? 'لا توجد صورة تسليم' : 'No delivery photo'}</span>`}
+            </div>
+
             <div class="order-foot">
               <div style="font-size:16px;font-weight:900;color:var(--accent);">${tr.totalLbl} ${getOrderTotal(o)} ${tr.currency}</div>
               <div class="status-ctrl">
                 <label style="font-size:12px;font-weight:800;color:var(--muted);">${tr.changeSt}</label>
-                <select onchange="changeOrderStatus(${o.id}, this.value)">
+                <select onchange="changeOrderStatus('${o.id}', this.value)">
                   ${STATUSES.map(s => `<option value="${s}" ${s === currentSt ? 'selected' : ''}>${tr.statuses[s] || s}</option>`).join('')}
                 </select>
               </div>
@@ -1158,122 +3542,59 @@
         `;
       }).join('');
     }
-try {
-          const savedList = JSON.parse(localStorage.getItem('qous_confirmed_orders') || '[]');
-          if (Array.isArray(savedList)) {
-            const idx = savedList.findIndex(item => String(item.id) === String(order.id));
-            if (idx >= 0) {
-              savedList[idx] = {
-                ...savedList[idx],
-                status: 'تم التسليم',
-                collected_amount: collectedAmount,
-                driver_name: driverName,
-                delivery_photo_url: photoUrl,
-                delivered_at: order.delivered_at
-              };
-              localStorage.setItem('qous_confirmed_orders', JSON.stringify(savedList));
-            }
-          }
-        } catch (_) {}
+
     async function changeOrderStatus(orderId, status) {
       const tr = t();
       try {
-        const res = await fetch(`${API}/orders/${orderId}/status`, {
+        await fetch(`${API}/orders/${orderId}/status`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status })
         });
-        if (!res.ok) throw new Error();
-        const target = orders.find(x => x.id === orderId);
-        if (target) target.status = status;
-        updateAdminStats();
-        renderAdminOrders();
-        showToast(tr.stUpdated(orderId, tr.statuses[status] || status));
-      } catch (e) {
-        showToast(tr.errConn);
+      } catch (e) {}
+      const target = orders.find(x => String(x.id) === String(orderId));
+      if (target) {
+        target.status = status;
+        await sbUpsertOrder(target);
       }
-    }
-function openDeliveryPhotoViewer(photoUrl, orderId) {
-      if (!photoUrl) return;
-      let viewer = document.getElementById('qousPhotoViewerModal');
-      if (!viewer) {
-        viewer = document.createElement('div');
-        viewer.id = 'qousPhotoViewerModal';
-        viewer.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;z-index:10000;';
-        viewer.innerHTML = `
-          <div id="qousPhotoViewerCaption" style="color:#fff;font-weight:900;margin-bottom:10px;font-size:15px;"></div>
-          <img id="qousPhotoViewerImg" alt="" style="max-width:95vw;max-height:80vh;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.5);" />
-          <button type="button" onclick="document.getElementById('qousPhotoViewerModal').style.display='none'" style="margin-top:14px;padding:8px 18px;border:0;border-radius:10px;background:#fff;color:#111;font-weight:900;cursor:pointer;">إغلاق / Close</button>
-        `;
-        viewer.addEventListener('click', (e) => {
-          if (e.target === viewer) viewer.style.display = 'none';
-        });
-        document.body.appendChild(viewer);
-      }
-      document.getElementById('qousPhotoViewerCaption').textContent =
-        lang === 'ar' ? `صورة إثبات تسليم طلب #${orderId}` : `Delivery Proof — Order #${orderId}`;
-      document.getElementById('qousPhotoViewerImg').src = photoUrl;
-      viewer.style.display = 'flex';
+      persistOrdersLocal();
+      updateConfirmedOrdersBadge();
+      updateAdminStats();
+      renderAdminOrders();
+      showToast(tr.stUpdated(orderId, tr.statuses[status] || status));
     }
 
-    function renderDriversCashSummary() {
-      const ordersBox = document.getElementById('ordersList');
-      if (!ordersBox) return;
-
-      let summaryBox = document.getElementById('qousDriversCashBox');
-      if (!summaryBox) {
-        summaryBox = document.createElement('div');
-        summaryBox.id = 'qousDriversCashBox';
-        summaryBox.style.cssText = 'margin-bottom:14px;';
-        ordersBox.parentNode.insertBefore(summaryBox, ordersBox);
-      }
-
-      const byDriver = {};
-      orders.forEach(o => {
-        if (!(o.status || '').includes('تسليم')) return;
-        const meta = window.settlements[o.id] || {};
-        const drv = (meta.driver || o.driver_name || (lang === 'ar' ? 'مندوب غير محدد' : 'Unassigned Driver')).trim();
-        const amt = Number(o.collected_amount ?? getOrderTotal(o) ?? 0) || 0;
-        const isSettled = Boolean(meta.settled || o.cash_settled);
-
-        if (!byDriver[drv]) byDriver[drv] = { unsettled: 0, settled: 0, count: 0 };
-        byDriver[drv].count += 1;
-        if (isSettled) byDriver[drv].settled += amt;
-        else byDriver[drv].unsettled += amt;
-      });
-
-      const entries = Object.entries(byDriver);
-      if (!entries.length) {
-        summaryBox.innerHTML = '';
-        return;
-      }
-
-      summaryBox.innerHTML = `
-        <div style="background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;">
-          <div style="font-weight:900;font-size:14px;margin-bottom:10px;">
-            ${lang === 'ar' ? '💵 ملخص الفلوس المحصّلة مع كل مندوب' : '💵 Collected Cash per Driver'}
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;">
-            ${entries.map(([drv, st]) => `
-              <div style="border:1px solid var(--line);border-radius:12px;padding:10px;background:#fafaf9;">
-                <div style="font-weight:900;font-size:14px;">${drv}</div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px;">
-                  ${lang === 'ar' ? `طلبات مسلمة: ${st.count}` : `Delivered: ${st.count}`}
-                </div>
-                <div style="font-size:13px;font-weight:900;color:#dc2626;margin-top:6px;">
-                  ${lang === 'ar' ? `في عهدة المندوب: ${st.unsettled} ${t().currency}` : `Unsettled: ${st.unsettled} ${t().currency}`}
-                </div>
-                <div style="font-size:12px;font-weight:800;color:#16a34a;margin-top:2px;">
-                  ${lang === 'ar' ? `تم توريده: ${st.settled} ${t().currency}` : `Settled: ${st.settled} ${t().currency}`}
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      `;
-    }
+    loadSavedOrders();
     applyLanguage();
     loadStores();
+    subscribeOrdersRealtime();
+    function loadCustomerProfile() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('qous_customer_profile') || 'null');
+        if (!saved) return;
+        if (saved.name && document.getElementById('cName')) {
+          document.getElementById('cName').value = saved.name;
+        }
+        if (saved.phone && document.getElementById('cPhone')) {
+          document.getElementById('cPhone').value = saved.phone;
+        }
+        if (saved.area) {
+          syncAreaSelection(saved.area);
+        }
+        if (saved.address && document.getElementById('cAddress')) {
+          document.getElementById('cAddress').value = saved.address;
+        }
+      } catch (e) {}
+    }
+
+    loadSavedOrders();
+    applyLanguage();
+    loadCustomerProfile();
+    loadStores();
+    subscribeOrdersRealtime();
+
   </script>
+  <script type="module" src="./customer-map.js"></script>
+<script type="module" src="./driver-tracker.js"></script>
 </body>
 </html>
